@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1024">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&display=block" rel="stylesheet">
+<style>
+  /* The ATLAS mark, as the landing page's dark band: the page's calligraphy (../src/assets/calligraphy.png, used
+     as supplied) light on navy, cropped around its crossing strokes, with أطلس in Aref Ruqaa on top. */
+  html, body { margin: 0; background: #1b1f2e; }
+  .tile { position: relative; isolation: isolate; width: 1024px; height: 1024px; overflow: hidden;
+          background: radial-gradient(120% 90% at 0% 0%, #26304f 0%, #1b1f2e 55%, #161925 100%); }
+  /* the strokes are grey 238 on white 255: a levels step makes them solid, invert + screen lays them on the navy */
+  .callig { position: absolute; inset: 0; z-index: -1;
+            background: url('../src/assets/calligraphy.png') 47% 36% / 1600px auto no-repeat;
+            filter: brightness(.52) contrast(25) invert(1); mix-blend-mode: screen; opacity: .2; }
+  .name { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 40px;
+          font-family: 'Aref Ruqaa', serif; font-weight: 700; font-size: 430px; line-height: 1; color: #fff;
+          text-shadow: 0 0 48px rgba(22, 25, 37, .85), 0 0 14px rgba(22, 25, 37, .9); }
+</style>
+</head>
+<body>
+<div class="tile">
+  <div class="callig" aria-hidden="true"></div>
+  <div class="name" dir="rtl">أطلس</div>
+</div>
+</body>
+</html>

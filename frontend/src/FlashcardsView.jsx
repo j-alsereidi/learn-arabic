@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
 import { Eye, Check, X, Sparkles, CalendarDays, Layers, Flame, TriangleAlert, RotateCw, Loader, GraduationCap, Trash2, BookPlus, WandSparkles } from 'lucide-react';
 import { formatGloss } from './Gloss';
+import { PageHeader, Guide, useGuide } from './ui';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
 const TZ = new Date().getTimezoneOffset();
@@ -53,7 +54,7 @@ const Tick = ({ value }) => {
 // ---- calendar heatmap: past reviews in green, the forecast in blue ----
 const PAST = ['var(--past-1)', 'var(--past-2)', 'var(--past-3)', 'var(--past-4)'], FUTURE = ['var(--future-1)', 'var(--future-2)', 'var(--future-3)', 'var(--future-4)'];
 const Heatmap = ({ past, future }) => {
-  const ref = useRef(null), [width, setWidth] = useState(800), [tip, setTip] = useState(null);
+  const ref = useRef(null), [width, setWidth] = useState(800), [tip, setTip] = useState(null), [sel, setSel] = useState(null);
   useLayoutEffect(() => {
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
     ro.observe(ref.current);
@@ -68,7 +69,7 @@ const Heatmap = ({ past, future }) => {
   const all = [...Object.values(past), ...future].filter(v => v >= 0.5).sort((a, b) => a - b);
   const top90 = all[Math.floor(all.length * 0.9)] || 1;
   const shade = (v, pal) => pal[Math.min(3, Math.floor(4 * v / (top90 + 1)))];
-  const cells = [], months = [];
+  const cells = [], months = [], info = {};
   let lastMonth = -1, lastLabel = -9;
   for (let w = 0; w < weeks; w++) {
     const first = dateAt(start + w * 7);
@@ -83,29 +84,45 @@ const Heatmap = ({ past, future }) => {
       const reviewed = off < 0 || (off === 0 && done > 0);  // reviews done win over the forecast, today included
       const v = reviewed ? done : future[off] || 0;
       const fill = reviewed ? (v ? shade(v, PAST) : 'var(--calendar-empty)') : (v >= 0.5 ? shade(v, FUTURE) : 'var(--calendar-empty)');
+      info[off] = { v, reviewed };
       cells.push(<rect key={off} x={left + w * step} y={top + d * step} width={cell} height={cell} rx={3} fill={fill}
-        stroke={off === 0 ? 'var(--calendar-today)' : undefined} strokeWidth={1.5} data-off={off} data-v={v} data-r={reviewed ? 1 : 0} />);
+        stroke={off === sel ? 'rgb(var(--focus))' : off === 0 ? 'var(--calendar-today)' : undefined} strokeWidth={off === sel ? 2 : 1.5} data-off={off} />);
     }
   }
+  const describe = (o) => {
+    const v = Math.round(info[o].v), r = info[o].reviewed;
+    const date = dateAt(o).toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' });
+    return { date, text: o < 0 ? (v ? `${v} reviews` : 'No reviews') : o === 0 ? (r ? `Today: ${v} reviews` : `Today: ${v} cards`) : `Forecast: ≈ ${v} reviews` };
+  };
+  // Mouse: hover; keyboard: arrows walk the days (← → a week, ↑ ↓ a day). The line under the calendar gives the
+  // headline numbers without either (the squares are too small to be tap targets).
   const onMove = (e) => {
     const off = e.target.dataset?.off;
     if (off === undefined) return setTip(null);
-    const o = +off, v = Math.round(+e.target.dataset.v);
-    const date = dateAt(o).toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' });
-    const r = e.target.dataset.r === '1';
-    setTip({ x: e.clientX, y: e.clientY, date, text: o < 0 ? (v ? `${v} reviews` : 'No reviews') : o === 0 ? (r ? `Today: ${v} reviews` : `Today: ${v} cards`) : `Forecast: ≈ ${v} reviews` });
+    setTip({ x: e.clientX, y: e.clientY, ...describe(+off) });
+  };
+  const onKey = (e) => {
+    const stepBy = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (!stepBy) return;
+    e.preventDefault(); e.stopPropagation();
+    const next = sel == null ? 0 : sel + stepBy;
+    if (!(next in info)) return;
+    setSel(next);
+    const r = ref.current.querySelector(`[data-off="${next}"]`).getBoundingClientRect();
+    setTip({ x: r.right, y: r.bottom, ...describe(next) });
   };
   return (
-    <div ref={ref} onMouseMove={onMove} onMouseLeave={() => setTip(null)}>
+    <div ref={ref} onMouseMove={onMove} onMouseLeave={() => setTip(null)} tabIndex={0} onKeyDown={onKey}
+         onBlur={() => { setSel(null); setTip(null); }} aria-label="Review calendar. Use the arrow keys to read each day." className="rounded outline-offset-4">
       <svg viewBox={`0 0 ${left + weeks * step} ${top + 7 * step}`} className="block w-full h-auto" role="img" aria-label="Review heatmap">
         {months.map(([w, m]) => <text key={w} x={left + w * step} y={11} fill="rgb(var(--muted))" fontSize={10}>{m}</text>)}
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, d) => <text key={d} x={4} y={top + d * step + 10} fill="rgb(var(--muted))" fontSize={10}>{l}</text>)}
         {cells}
       </svg>
       {tip && (
-        <div className="fixed z-50 pointer-events-none bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs shadow-xl"
+        <div className="fixed z-50 pointer-events-none pop px-3 py-2 text-xs"
              style={{ left: Math.min(tip.x + 12, window.innerWidth - 180), top: tip.y + 14 }}>
-          <b className="text-slate-200">{tip.date}</b><br /><span className="text-slate-400">{tip.text}</span>
+          <b className="font-medium text-ink">{tip.date}</b><br /><span className="text-muted">{tip.text}</span>
         </div>
       )}
     </div>
@@ -136,6 +153,7 @@ function pick(s) {  // a new word after every two reviews, or whenever reviews r
 // onTutor: go to the Tutor (offered once today's cards are done); onOpenWord: show a word on Atlas;
 // onAutoCreate: Atlas's auto-create flashcards tool
 const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
+  const guide = useGuide('flashcards');
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [s, setS] = useState(null);
@@ -297,8 +315,8 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
   const stats = useMemo(() => data ? streaks(data.history) : null, [data]);
   const [showAll, setShowAll] = useState(false);
 
-  if (failed) return <p className="text-center text-slate-400 mt-20">Couldn't load your flashcards.</p>;
-  if (!s) return <div className="flex justify-center py-32 text-indigo-400"><Loader className="w-8 h-8 animate-spin" aria-label="Loading" /></div>;
+  if (failed) return <p className="text-muted mt-20">Couldn't load your flashcards.</p>;
+  if (!s) return <div className="flex justify-center py-32 text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>;
 
   const left = newLeft(s), remaining = (s.cur ? 1 : 0) + s.reviews.length + left;
   const todayKey = localDay(new Date());
@@ -338,31 +356,34 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
     if (!d.moved && e.type === 'pointerup') d.word ? toggleWord(+d.word.dataset.i) : flip();
   };
 
-  // Front: just the sentence (a click anywhere flips it). Back: hover a word for its dictionary entry, click it to mark it missed.
+  // Front: just the sentence (a click anywhere flips it). Back: hover or focus a word for its dictionary entry, click it
+  // (or Enter) to mark it missed.
   const words = (back) => card.words.map(([tok, id, lemma, gloss], i) => (
     <span key={i} data-i={back ? i : undefined}
+      role={back && id ? 'button' : undefined} tabIndex={back && id && !swipe ? 0 : undefined} aria-pressed={back && id ? s.missed.has(i) : undefined}
       onClick={back ? (e) => { if (!swipe && id) { e.stopPropagation(); toggleWord(i); } } : undefined}
-      className={`group/w relative px-1 rounded-lg transition-colors ${back && id ? 'cursor-pointer hover:bg-slate-800/60' : ''}
-        ${back && s.missed.has(i) ? 'text-rose-400 bg-rose-500/10' : id === card.target ? 'text-amber-300' : 'text-ink'}`}>
+      onKeyDown={back && id ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleWord(i); } } : undefined}
+      className={`group/w relative inline-block min-w-11 py-1 px-1 text-center rounded transition-colors ${back && id ? 'cursor-pointer hover:bg-raised' : ''}
+        ${back && s.missed.has(i) ? 'text-signal line-through decoration-2 bg-signal/10' : id === card.target ? 'text-signal' : 'text-ink'}`}>
       {diacTokens?.[i] ?? tok}
       {back && lemma && !s.busy && (
-        <span dir="ltr" className={`${s.missed.has(i) ? '' : 'hidden group-hover/w:block'} absolute top-full left-1/2 -translate-x-1/2 mt-1 z-10 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200 whitespace-nowrap shadow-xl font-sans leading-snug`}>
+        <span dir="ltr" className={`${s.missed.has(i) ? '' : 'hidden group-hover/w:block group-focus/w:block'} absolute top-full left-1/2 -translate-x-1/2 mt-1 z-10 pop px-3 py-2 text-sm text-body whitespace-nowrap font-sans leading-snug no-underline`}>
           <span className="block font-arabic text-lg text-center">{lemma}</span>{firstSense(gloss)}
         </span>
       )}
     </span>
   ));
-  const face = 'fc-face bg-slate-900 border border-slate-700 rounded-2xl flex flex-col justify-center gap-5 px-4 md:px-8 pt-12 pb-8 ' + (swipe ? 'min-h-[420px]' : 'min-h-[360px]');
-  const sentenceClass = `font-arabic flex flex-wrap justify-center gap-x-3 gap-y-1 leading-[1.9] ${swipe ? 'text-[28px]' : 'text-[28px] md:text-[32px]'}`;
-  const glossLine = target && <div className="text-center text-amber-300 text-lg min-h-[1.75rem]">{target[2]} · {firstSense(target[3])}</div>;
+  const face = 'fc-face bg-surface border border-line rounded-lg flex flex-col justify-center gap-5 px-5 md:px-10 pt-14 pb-10 ' + (swipe ? 'min-h-[420px]' : 'min-h-[380px]');
+  const sentenceClass = `font-arabic flex flex-wrap justify-center gap-x-3 gap-y-1 leading-[1.9] ${swipe ? 'text-[28px]' : 'text-[28px] md:text-[40px]'}`;
+  const glossLine = target && <div className="text-center text-signal text-lg min-h-[1.75rem]"><span className="font-arabic">{target[2]}</span> · {firstSense(target[3])}</div>;
 
   const learning = data.learning;
   return (
     <div className="max-w-6xl mx-auto" style={{ overflowX: 'clip' }}>
       <style>{`
-        .fc-tick { display: inline-block; animation: fc-tick .4s cubic-bezier(.2,.8,.3,1.25); }
+        .fc-tick { display: inline-block; animation: fc-tick .35s var(--ease); }
         @keyframes fc-tick { from { transform: translateY(-.45em); opacity: 0; } }
-        .fc-flip { display: grid; transition: transform .5s; transform-style: preserve-3d; }
+        .fc-flip { display: grid; transition: transform .4s var(--ease); transform-style: preserve-3d; }
         .fc-flip.flipped { transform: rotateY(180deg); }
         .fc-face { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
         .fc-back { transform: rotateY(180deg); }
@@ -373,58 +394,59 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
         @keyframes fc-in-l { from { transform: translateX(-120%); opacity: 0; } }
         @keyframes fc-in-r { from { transform: translateX(120%); opacity: 0; } }
         @media (prefers-reduced-motion: reduce) { .fc-tick, .fc-enter-l, .fc-enter-r { animation: none; } .fc-flip, .fc-card { transition: none; } }
-        .fc-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-width: 150px; padding: .75rem 1.1rem; border-width: 1px; border-radius: .75rem; transition: background-color .15s; }
+        .fc-btn { min-width: 150px; min-height: 48px; }
       `}</style>
 
-      <div className="mb-6"><h1 className="page-heading">Flashcards</h1><p className="page-description">Review your saved words and sentences.</p></div>
-      <header className="text-center bg-slate-900 border border-slate-700 rounded-2xl px-5 py-7 mb-6">
-        <h2 className="text-[24px] md:text-[28px] font-semibold tracking-tight text-ink tabular-nums">
+      <PageHeader title="Flashcards" tagline="Whole sentences, on schedule." onGuide={guide.show} />
+      <Guide id="flashcards" {...guide} />
+      <header className="mb-8">
+        <h2 className="t-h2 tabular-nums">
           {remaining ? <><Tick value={remaining} /> {plural(remaining, 'card')} {s.practice ? 'to review' : 'due today'}</> : s.done ? 'All done for today' : 'No flashcards to review'}
         </h2>
-        {left > 0 && <p className="mt-3 text-base leading-relaxed text-slate-400">You'll learn <Tick value={left} /> new {plural(left, 'word')}</p>}
+        {left > 0 && <p className="mt-2 text-[18px] leading-relaxed text-muted">You'll learn <b className="font-semibold text-ink"><Tick value={left} /> new {plural(left, 'word')}</b></p>}
         {!remaining && !s.practice && (
-          <p className="mt-3 text-base leading-relaxed text-slate-400">
+          <p className="mt-2 text-[18px] leading-relaxed text-muted">
             {/* a span, not a <button>: buttons are always inline-block, so the phrase couldn't wrap like text */}
             <span role="button" tabIndex={0} onClick={onAutoCreate} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAutoCreate?.(); } }}
-                  className="text-indigo-300 font-semibold cursor-pointer hover:underline">Automatically add comprehensible flashcards</span> on Atlas
+                  className="py-3 text-ink font-medium cursor-pointer underline decoration-line hover:decoration-ink decoration-2 underline-offset-4">Automatically add comprehensible flashcards</span> on Atlas
           </p>
         )}
       </header>
 
       {!cur && diacReady && (
-        <div className="flex flex-wrap justify-center gap-3 mb-8">
-          <button onClick={onTutor} className="fc-btn bg-indigo-600 hover:bg-indigo-500 border-indigo-600 text-on-primary font-semibold">
+        <div className="flex flex-wrap gap-3 mb-10">
+          <button onClick={onTutor} className="fc-btn btn-primary">
             <GraduationCap className="w-5 h-5" />Chat with your tutor
           </button>
           {data.states.length > 0 && practiceState !== 'none' && (
-            <button onClick={startPractice} disabled={practiceState === 'loading'} className="fc-btn border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-60">
+            <button onClick={startPractice} disabled={practiceState === 'loading'} className="fc-btn btn-line">
               {practiceState === 'loading' ? <Loader className="w-5 h-5 animate-spin" /> : <RotateCw className="w-5 h-5" />}Continue reviewing
             </button>
           )}
         </div>
       )}
 
-      {cur && !diacReady && <div className="flex justify-center py-24 text-indigo-400"><Loader className="w-8 h-8 animate-spin" aria-label="Loading" /></div>}
+      {cur && !diacReady && <div className="flex justify-center py-24 text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>}
       {cur && diacReady && (
-        <section className="max-w-3xl mx-auto mb-10 select-none">
-          <div className="state-legend mb-3">{target && <span><i className="legend-swatch legend-target" aria-hidden="true" />Target word</span>}{s.flipped && <span><i className="legend-swatch bg-rose-500" aria-hidden="true" />Rose: marked missed</span>}</div>
-          <div className="h-[3px] bg-slate-800 rounded mb-2 overflow-hidden">
-            <div className="h-full bg-indigo-500 transition-all duration-300" style={{ width: `${100 * s.done / (s.done + remaining)}%` }} />
+        <section className="max-w-3xl mx-auto mb-14 select-none">
+          <div className="state-legend mb-3">{target && <span><i className="legend-swatch legend-target" aria-hidden="true" />Target word</span>}{s.flipped && <span><i className="legend-swatch bg-signal" aria-hidden="true" />Struck through: marked missed</span>}</div>
+          <div className="h-0.5 bg-line mb-2 overflow-hidden">
+            <div className="h-full bg-ink transition-all duration-300" style={{ width: `${100 * s.done / (s.done + remaining)}%` }} />
           </div>
-          <div className="flex items-center justify-between mb-2 text-slate-500">
-            <span className="inline-flex items-center gap-1.5 text-sm" title="Flashcards for this word">
-              {target && <button onClick={() => onOpenWord?.(card.target)} title="Show on Atlas" aria-label="Show on Atlas" className="font-arabic text-lg text-amber-300 leading-none mr-1 hover:underline" dir="rtl">{target[2]}</button>}
+          <div className="flex items-center justify-between mb-2 text-muted">
+            <span className="inline-flex items-center gap-2 tabular-nums text-[12px] uppercase tracking-wider" title="Flashcards for this word">
+              {target && <button onClick={() => onOpenWord?.(card.target)} title="Show on Atlas" aria-label="Show on Atlas" className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] font-arabic text-[22px] normal-case tracking-normal text-signal leading-none mr-1 hover:underline underline-offset-4" dir="rtl">{target[2]}</button>}
               <Layers className="w-4 h-4" />{card.cards} {plural(card.cards, 'card')}
             </span>
             <div className="flex items-center gap-1">
               {!s.practice && (
                 <button onClick={deleteCard} onMouseLeave={() => setDeleteArmed(null)} title="Delete this card"
-                        className={`inline-flex items-center gap-1.5 p-2.5 rounded-lg text-sm transition-colors ${deleteArmed === keyOf(card) ? 'bg-rose-600 text-white px-2.5' : 'hover:text-rose-400 hover:bg-slate-800'}`}>
+                        className={`inline-flex items-center gap-2 min-h-[44px] min-w-[44px] justify-center rounded-md text-sm transition-colors ${deleteArmed === keyOf(card) ? 'bg-danger text-paper px-3' : 'hover:text-danger hover:bg-raised'}`}>
                   <Trash2 className="w-4 h-4" />{deleteArmed === keyOf(card) && 'Delete?'}
                 </button>
               )}
-              <button onClick={() => onOpenWord?.(card.target)} title="More cards for this word" aria-label="More cards for this word" className="p-2.5 rounded-lg hover:text-ink hover:bg-slate-800"><BookPlus className="w-4 h-4" /></button>
-              {s.practice && <button onClick={stopPractice} title="Stop reviewing" aria-label="Stop reviewing" className="p-2.5 rounded-lg hover:text-ink hover:bg-slate-800"><X className="w-4 h-4" /></button>}
+              <button onClick={() => onOpenWord?.(card.target)} title="More cards for this word" aria-label="More cards for this word" className="icon-btn"><BookPlus className="w-4 h-4" /></button>
+              {s.practice && <button onClick={stopPractice} title="Stop reviewing" aria-label="Stop reviewing" className="icon-btn"><X className="w-4 h-4" /></button>}
             </div>
           </div>
           <div key={s.done} ref={cardRef} className={`fc-card relative ${s.done && s.enter ? 'fc-enter-' + s.enter : ''}`} style={{ perspective: 1400, touchAction: swipe ? 'pan-y' : undefined }}
@@ -432,48 +454,48 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
                onClick={() => { if (!swipe) flip(); }}>
             <div className={`fc-flip cursor-pointer ${s.flipped ? 'flipped' : ''}`}>
               <div className={face}>
-                {cur.isNew && <span className="absolute top-4 left-5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-400/30 text-amber-300 text-xs"><Sparkles className="w-3.5 h-3.5" />New word</span>}
+                {cur.isNew && <span className="absolute top-4 left-5 chip bg-slab text-on-slab"><Sparkles className="w-3 h-3" />New word</span>}
                 <div dir="rtl" className={sentenceClass}>{words(false)}</div>
               </div>
               <div className={`${face} fc-back`}>
                 <div dir="rtl" className={sentenceClass}>{words(true)}</div>
                 {glossLine}
-                <div className="text-center text-slate-400 text-lg">{card.en}</div>
+                <div className="text-center text-muted text-[18px]">{card.en}</div>
               </div>
             </div>
             {swipe && <>
-              <span className="absolute top-5 right-5 px-2.5 py-1 border-2 border-emerald-400 text-emerald-400 rounded-lg font-extrabold tracking-widest rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--ok)' }}>KNEW IT</span>
-              <span className="absolute top-5 left-5 px-2.5 py-1 border-2 border-rose-400 text-rose-400 rounded-lg font-extrabold tracking-widest -rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--miss)' }}>MISSED</span>
+              <span className="absolute top-5 right-5 px-3 py-1 border-2 border-ink text-ink rounded tabular-nums font-medium tracking-widest rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--ok)' }}>KNEW IT</span>
+              <span className="absolute top-5 left-5 px-3 py-1 border-2 border-signal text-signal rounded tabular-nums font-medium tracking-widest -rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--miss)' }}>MISSED</span>
             </>}
           </div>
 
           {swipe ? (
-            <div className="flex justify-between items-center mt-4 mx-2 text-slate-400">
-              {s.flipped ? <><X className="w-6 h-6 text-rose-400" /><Check className="w-6 h-6 text-emerald-400" /></>
+            <div className="flex justify-between items-center mt-4 mx-2 text-muted">
+              {s.flipped ? <><X className="w-6 h-6 text-signal" /><Check className="w-6 h-6 text-ink" /></>
                 : <><span /><Eye className="w-6 h-6" /><span /></>}
             </div>
           ) : (
-            <div className="flex gap-2.5 justify-center mt-5 flex-wrap">
-              {!s.flipped ? <button onClick={flip} title="Space" className="fc-btn bg-indigo-600 hover:bg-indigo-500 border-indigo-600 text-on-primary font-semibold"><Eye className="w-5 h-5" />Reveal</button>
+            <div className="flex gap-3 justify-center mt-5 flex-wrap">
+              {!s.flipped ? <button onClick={flip} title="Space" className="fc-btn btn-ink"><Eye className="w-5 h-5" />Reveal</button>
                 : <>
-                  <button onClick={() => grade(false)} title="1 or ←" className="fc-btn border-rose-400/40 text-rose-400 hover:bg-rose-500/10"><X className="w-5 h-5" />Missed</button>
-                  <button onClick={() => grade(true)} title="2 or →" className="fc-btn border-emerald-400/40 text-emerald-400 hover:bg-emerald-500/10"><Check className="w-5 h-5" />Correct</button>
+                  <button onClick={() => grade(false)} title="1 or ←" className="fc-btn btn border border-signal text-signal hover:bg-signal/10"><X className="w-5 h-5" />Missed</button>
+                  <button onClick={() => grade(true)} title="2 or →" className="fc-btn btn-ink"><Check className="w-5 h-5" />Correct</button>
                 </>}
             </div>
           )}
-          {s.error && <p className="text-center text-rose-400 text-sm mt-3">That review wasn't saved. Try again.</p>}
+          {s.error && <p role="alert" className="text-center text-danger text-sm mt-3">That review wasn't saved. Try again.</p>}
         </section>
       )}
 
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 mb-4">
-        <div className="flex justify-between items-center gap-3 flex-wrap mb-3">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-200"><CalendarDays className="w-4 h-4" />Reviews</h2>
-          <label className="flex flex-wrap items-center gap-2.5 text-amber-300" title="New words per day">
-            <Sparkles className="w-4 h-4 shrink-0" /><span className="text-xs sm:text-sm text-slate-300">New words per day</span>
+      <div className="border-t border-line pt-8 mb-10">
+        <div className="flex justify-between items-end gap-3 flex-wrap mb-5">
+          <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight text-ink"><CalendarDays className="w-5 h-5 text-muted" />Reviews</h2>
+          <label className="flex flex-wrap items-center gap-3 text-muted" title="New words per day">
+            <Sparkles className="w-4 h-4 shrink-0" /><span className="eyebrow">New words per day</span>
             <input type="range" min="0" max="50" value={sliderNew} onChange={(e) => setDraftNew(+e.target.value)}
                    onPointerUp={(e) => commitNew(+e.target.value)} onKeyUp={(e) => commitNew(+e.target.value)} onBlur={(e) => commitNew(+e.target.value)}
-                   aria-label="New words per day" className="w-24 sm:w-40 accent-amber-400" />
-            <span className="min-w-[2ch] text-right font-bold text-slate-100 tabular-nums">{sliderNew}</span>
+                   aria-label="New words per day" className="w-24 sm:w-40" />
+            <span className="min-w-[2ch] text-right tabular-nums font-medium text-ink ">{sliderNew}</span>
           </label>
         </div>
         <Heatmap past={{ ...data.history, [todayKey]: (data.history[todayKey] || 0) + doneSince }} future={heatFuture} />
@@ -481,48 +503,52 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
           <span><i className="legend-swatch" style={{ background: 'var(--past-3)' }} aria-hidden="true" />Completed reviews</span>
           <span><i className="legend-swatch" style={{ background: 'var(--future-3)' }} aria-hidden="true" />Forecast reviews</span>
         </div>
-        <div className="grid grid-cols-3 gap-3 mt-4">
-          {[[`${stats.current} ${plural(stats.current, 'day')}`, 'current streak', true], [`${stats.longest} ${plural(stats.longest, 'day')}`, 'longest streak'], [(stats.total + doneSince).toLocaleString('en-US'), 'total reviews']].map(([v, label, flame]) => (
-            <div key={label} className="bg-slate-800 rounded-xl px-3 py-3">
-              <b className="flex items-center gap-1 text-sm sm:text-lg whitespace-nowrap text-slate-100 tabular-nums">{flame && <Flame className="w-4 h-4 shrink-0 text-amber-400" />}{v}</b>
-              <small className="text-slate-500 text-xs">{label}</small>
+        <p className="mt-3 text-[14px] text-body tabular-nums">
+          Today: <b className="font-semibold text-ink">{Math.round(heatFuture[0])}</b> {plural(Math.round(heatFuture[0]), 'card')} · Next 7 days: <b className="font-semibold text-ink">≈ {Math.round(future.slice(1, 8).reduce((a, b) => a + b, 0))}</b> reviews
+        </p>
+        <div className="grid grid-cols-3 mt-6 border-t border-line">
+          {[[`${stats.current} ${plural(stats.current, 'day')}`, 'current streak', true], [`${stats.longest} ${plural(stats.longest, 'day')}`, 'longest streak'], [(stats.total + doneSince).toLocaleString('en-US'), 'total reviews']].map(([v, label, flame], i) => (
+            <div key={label} className={`pt-4 pr-3 ${i ? 'pl-4 border-l border-line' : ''}`}>
+              <b className="flex items-center gap-2 text-[22px] sm:text-[28px] font-semibold tracking-[-0.02em] whitespace-nowrap text-ink tabular-nums">{flame && <Flame className="w-5 h-5 shrink-0 text-muted" />}{v}</b>
+              <small className="eyebrow">{label}</small>
             </div>
           ))}
         </div>
       </div>
 
-      <label className="bg-slate-900 border border-slate-800 rounded-2xl p-5 mb-4 flex items-center justify-between gap-4 cursor-pointer">
-        <span className="flex items-center gap-2 text-base font-semibold text-slate-200"><WandSparkles className="w-4 h-4" />Suggested flashcards</span>
-        <input type="checkbox" checked={!!data.autoNew} onChange={(e) => setAutoNew(e.target.checked)} className="w-4 h-4 flex-none accent-indigo-500" />
+      <label className="border-y border-line py-5 mb-10 flex items-center justify-between gap-4 cursor-pointer group">
+        <span><span className="flex items-center gap-2 text-[18px] font-medium text-ink"><WandSparkles className="w-4 h-4 text-muted" />Suggested flashcards</span><span className="block text-sm text-muted mt-0.5">Add cards for the next most common words to your new words each day.</span></span>
+        <input type="checkbox" checked={!!data.autoNew} onChange={(e) => setAutoNew(e.target.checked)} className="w-5 h-5 flex-none" />
       </label>
 
       {learning.length > 0 && (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-200 mb-3"><Layers className="w-4 h-4" />Learning</h2>
+        <div>
+          <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight text-ink mb-4"><Layers className="w-5 h-5 text-muted" />Learning</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="text-left text-xs text-slate-500 border-b border-slate-800">
-                <th className="py-2 px-2.5 font-semibold">Rank</th><th className="py-2 px-2.5 font-semibold">Word</th><th className="py-2 px-2.5 font-semibold">Meaning</th>
-                <th className="py-2 px-2.5 font-semibold">Learned</th><th className="py-2 px-2.5 font-semibold text-right">Due</th><th className="py-2 px-2.5 font-semibold text-right">Reviews</th><th />
+              <thead><tr className="text-left text-[12px] font-medium uppercase tracking-[.08em] text-muted border-b border-ink">
+                <th className="py-2 px-3 font-semibold">Rank</th><th className="py-2 px-3 font-semibold">Word</th><th className="py-2 px-3 font-semibold">Meaning</th>
+                <th className="py-2 px-3 font-semibold">Learned</th><th className="py-2 px-3 font-semibold text-right">Due</th><th className="py-2 px-3 font-semibold text-right">Reviews</th><th />
               </tr></thead>
               <tbody>
                 {learning.slice(0, showAll ? learning.length : 10).map(w => (
-                  <tr key={w.lemma_id} onClick={() => onOpenWord?.(w.lemma_id)} title="Show on Atlas"
-                      className="border-b border-slate-800 cursor-pointer hover:bg-slate-800/40">
-                    <td className="py-2 px-2.5 font-mono text-xs text-slate-500">#{w.lemma_id}</td>
-                    <td className="py-2 px-2.5 font-arabic text-xl" dir="rtl">{w.plaintext}</td>
-                    <td className="py-2 px-2.5 text-slate-400">{firstSense(w.translation)}</td>
-                    <td className="py-2 px-2.5"><div className="w-[90px] h-1.5 rounded bg-slate-800 overflow-hidden"><div className="h-full" style={{ width: `${w.L * 100}%`, background: w.L >= KNOWN_AT ? 'rgb(var(--known))' : 'rgb(var(--target))' }} /></div></td>
-                    <td className={`py-2 px-2.5 text-right tabular-nums ${w.due <= 0 ? 'text-indigo-300' : ''}`}>{w.due <= 0 ? 'now' : 'in ' + days(w.due)}</td>
-                    <td className="py-2 px-2.5 text-right tabular-nums text-slate-500">{w.reps}</td>
-                    <td className="py-2 px-2.5">{w.lapses >= 4 && <span className="inline-flex items-center gap-1 text-xs text-amber-300" title={`Missed ${w.lapses} times`}><TriangleAlert className="w-3.5 h-3.5" />leech</span>}</td>
+                  <tr key={w.lemma_id} onClick={() => onOpenWord?.(w.lemma_id)} title="Show on Atlas" tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onOpenWord?.(w.lemma_id); } }}
+                      className="border-b border-line cursor-pointer hover:bg-surface focus-visible:bg-surface transition-colors">
+                    <td className="py-2 px-3 tabular-nums text-xs text-muted">#{w.lemma_id}</td>
+                    <td className="py-2 px-3 font-arabic text-[22px]" dir="rtl">{w.plaintext}</td>
+                    <td className="py-2 px-3 text-muted">{firstSense(w.translation)}</td>
+                    <td className="py-2 px-3"><div className="w-[90px] h-1 bg-line overflow-hidden"><div className="h-full" style={{ width: `${w.L * 100}%`, background: w.L >= KNOWN_AT ? 'rgb(var(--ink))' : 'rgb(var(--signal))' }} /></div></td>
+                    <td className={`py-2 px-3 text-right tabular-nums text-[14px]  ${w.due <= 0 ? 'text-ink font-semibold' : 'text-body'}`}>{w.due <= 0 ? 'now' : 'in ' + days(w.due)}</td>
+                    <td className="py-2 px-3 text-right tabular-nums text-muted">{w.reps}</td>
+                    <td className="py-2 px-3">{w.lapses >= 4 && <span className="inline-flex items-center gap-1 text-xs text-muted" title={`Missed ${w.lapses} times`}><TriangleAlert className="w-4 h-4" />leech</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           {learning.length > 10 && (
-            <button onClick={() => setShowAll(v => !v)} className="mt-3 px-4 py-2 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800 text-sm">
+            <button onClick={() => setShowAll(v => !v)} className="btn-line mt-4">
               {showAll ? 'Show fewer' : `Show all ${learning.length}`}
             </button>
           )}

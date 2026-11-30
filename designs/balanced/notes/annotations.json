@@ -1,0 +1,970 @@
+{
+  "notes": [
+    {
+      "id": "nmx1pxhjv",
+      "n": 1,
+      "selector": "#top > section:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > p:nth-of-type(1)",
+      "label": "p \"ATLAS maps the words you know, then builds everything at …\"",
+      "page": "Landing",
+      "point": {
+        "x": 0.047706820538174835,
+        "y": 0.1377310551938118
+      },
+      "classes": "mt-6 text-[18px] leading-[1.6] text-body max-w-[42ch]",
+      "html": "<p class=\"mt-6 text-[18px] leading-[1.6] text-body max-w-[42ch]\">ATLAS maps the words you know, then builds everything at i+1: sentences, flashcards and conversation, always one new word ahead.</p>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "light",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "ATLAS turns your Arabic vocabulary into a map and organizes your language acquisition journey for you. Automatically find i+1 sentences, talk to a comprehensible tutor, or just review flashcards and let ATLAS handle the rest.",
+          "at": "2026-11-29T10:50:46.168Z"
+        },
+        {
+          "by": "claude",
+          "text": "Replaced with your wording.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T10:50:46.168Z",
+      "updated": "2026-11-29T13:27:54.662Z"
+    },
+    {
+      "id": "nmx1q03dk",
+      "n": 2,
+      "selector": "#review > div:nth-of-type(1) > div:nth-of-type(1) > p:nth-of-type(1)",
+      "label": "p \"Every card is a real sentence. The SRS tracks each word y…\"",
+      "page": "Landing",
+      "point": {
+        "x": 0.1646090534979424,
+        "y": 0.8029513747082574
+      },
+      "classes": "lg:col-span-5 lg:col-start-8 text-[18px] leading-[1.6] text-body",
+      "html": "<p class=\"lg:col-span-5 lg:col-start-8 text-[18px] leading-[1.6] text-body\">Every card is a real sentence. The SRS tracks each word you review and brings it back just before you’d forget it, so a few minutes a day goes a long way.</p>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "light",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "ATLAS Spaced Repetition System predicts when you're about to forget a word, and only then shows you that flashcard. A few minutes a day goes a long way.",
+          "at": "2026-11-29T10:52:47.752Z"
+        },
+        {
+          "by": "claude",
+          "text": "Replaced with your wording (as “The ATLAS spaced repetition system…”).",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T10:52:47.752Z",
+      "updated": "2026-11-29T13:27:54.231Z"
+    },
+    {
+      "id": "nmx1q3cp1",
+      "n": 3,
+      "selector": "#how > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > ol:nth-of-type(1) > li:nth-of-type(1) > p:nth-of-type(1) > span:nth-of-type(1)",
+      "label": "span \"A short calibration maps the words you already know.\"",
+      "page": "Landing",
+      "point": {
+        "x": 0.19690386789814612,
+        "y": 0.2842736882114247
+      },
+      "html": "<span>A short calibration maps the words you already know.</span>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "light",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "The calibration maps your vocabulary level with precision. (precision in bold)",
+          "at": "2026-11-29T10:55:19.808Z"
+        },
+        {
+          "by": "claude",
+          "text": "Now reads “The calibration maps your vocabulary level with precision.” with precision in bold.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T10:55:19.808Z",
+      "updated": "2026-11-29T13:27:53.319Z"
+    },
+    {
+      "id": "nmx1q45hr",
+      "n": 4,
+      "selector": "#how > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > ol:nth-of-type(1) > li:nth-of-type(3) > p:nth-of-type(1) > span:nth-of-type(1)",
+      "label": "span \"Chat in Modern Standard Arabic, pitched just above your l…\"",
+      "page": "Landing",
+      "point": {
+        "x": 0.20581354579376765,
+        "y": 0.28729837383923806
+      },
+      "html": "<span>Chat in Modern Standard Arabic, pitched just above your level.</span>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "light",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Chat in English and get responses in Arabic, just above your level.",
+          "at": "2026-11-29T10:55:57.132Z"
+        },
+        {
+          "by": "claude",
+          "text": "Replaced with your wording.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T10:55:57.132Z",
+      "updated": "2026-11-29T13:27:52.819Z"
+    },
+    {
+      "id": "nmx1q4jud",
+      "n": 5,
+      "selector": "#how > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > p:nth-of-type(1)",
+      "label": "p \"آكل الخبز\"",
+      "page": "Landing",
+      "point": {
+        "x": 0.4031815620931844,
+        "y": 0.6243651960883454
+      },
+      "classes": "font-arabic text-[22px]",
+      "html": "<p class=\"font-arabic text-[22px]\" dir=\"rtl\" lang=\"ar\">آكل الخبز</p>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "light",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Change this to an English response, to flex the tutor's bilingual abilities",
+          "at": "2026-11-29T10:56:15.729Z"
+        },
+        {
+          "by": "claude",
+          "text": "The reply in the tutor demo is now English: “I usually eat bread.”",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T10:56:15.729Z",
+      "updated": "2026-11-29T13:27:52.389Z"
+    },
+    {
+      "id": "nmx1q69q4",
+      "n": 6,
+      "selector": "#tools > div:nth-of-type(1) > div:nth-of-type(1) > p:nth-of-type(1)",
+      "label": "p \"Anything you read or hear can become a card, analysed and…\"",
+      "page": "Landing",
+      "point": {
+        "x": 0.5164609053497943,
+        "y": 0.6111110338458339
+      },
+      "classes": "lg:col-span-5 lg:col-start-8 text-[18px] leading-[1.6] text-body",
+      "html": "<p class=\"lg:col-span-5 lg:col-start-8 text-[18px] leading-[1.6] text-body\">Anything you read or hear can become a card, analysed and scheduled like the rest.</p>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "light",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Automatically find i+1 flashcards, or make them yourself.",
+          "at": "2026-11-29T10:57:35.926Z"
+        },
+        {
+          "by": "claude",
+          "text": "Replaced with your wording.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T10:57:35.926Z",
+      "updated": "2026-11-29T13:27:51.945Z"
+    },
+    {
+      "id": "nmx1q8n5x",
+      "n": 7,
+      "selector": "#tools > div:nth-of-type(1) > div:nth-of-type(2) > article:nth-of-type(2) > div:nth-of-type(1) > p:nth-of-type(1)",
+      "label": "p \"The browser extension highlights what you don’t know yet.\"",
+      "page": "Landing",
+      "point": {
+        "x": 0.2906110239102113,
+        "y": 0.34408602150537637
+      },
+      "classes": "mt-2 text-[15px] text-body max-w-[44ch]",
+      "html": "<p class=\"mt-2 text-[15px] text-body max-w-[44ch]\">The browser extension highlights what you don’t know yet.</p>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "light",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "The ATLAS Reader browser extension converts entire pages into i+1 flashcards with one click.",
+          "at": "2026-11-29T10:59:26.656Z"
+        },
+        {
+          "by": "claude",
+          "text": "Replaced with your wording.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T10:59:26.656Z",
+      "updated": "2026-11-29T13:27:51.437Z"
+    },
+    {
+      "id": "nmx1qae8n",
+      "n": 8,
+      "selector": "#root > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(1) > nav:nth-of-type(1) > a:nth-of-type(3)",
+      "label": "a \"Questions\"",
+      "page": "Landing",
+      "point": {
+        "x": 0.4829276646085372,
+        "y": 0.525
+      },
+      "classes": "nav-tab",
+      "html": "<a href=\"#faq\" class=\"nav-tab\">Questions</a>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "light",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "FAQ",
+          "at": "2026-11-29T11:00:48.404Z"
+        },
+        {
+          "by": "claude",
+          "text": "Renamed to FAQ, in the header and the footer.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:00:48.404Z",
+      "updated": "2026-11-29T13:27:50.898Z"
+    },
+    {
+      "id": "nmx1qdfgh",
+      "n": 9,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1)",
+      "label": "div \"CalibrateTap the words you don’t know.Watch the guideComm…\"",
+      "page": "Calibrate",
+      "point": {
+        "x": 0.16370967741935483,
+        "y": 0.15422695757301352
+      },
+      "classes": "select-none md:min-h-dvh flex flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1240px] mx-auto w-full",
+      "html": "<div class=\"select-none md:min-h-dvh flex flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1240px] mx-auto w-full\"><header class=\"relative isolate shrink-0 flex flex-wrap items-center gap-x-6 gap-y-3 min-h-[48px]\"><div class=\"min-w-0 flex items-baseline gap-3 anim-rise\"><h1 class=\"text-[28px",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "In between the common-rare bar and the tiles, add a title that indicates the level like Level 1, Level 2 etc. Highlight the stratum that's being reviewed.",
+          "at": "2026-11-29T11:03:09.949Z"
+        },
+        {
+          "by": "claude",
+          "text": "Added “Level 1 of 18” (and so on) between the bar and the tiles. The level being reviewed keeps its outline and the other levels are dimmed, so it stands out.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:03:09.949Z",
+      "updated": "2026-11-29T13:27:50.236Z"
+    },
+    {
+      "id": "nmx1qeyky",
+      "n": 10,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > button:nth-of-type(3)",
+      "label": "button \"Reset all to unknown\"",
+      "page": "Calibrate",
+      "point": {
+        "x": 0.8916666666666667,
+        "y": 0.5590903542258523
+      },
+      "classes": "w-full flex items-center gap-3 px-4 min-h-[44px] text-[14px] text-body hover:text-ink hover:bg-raised text-left border-t border-line ",
+      "html": "<button class=\"w-full flex items-center gap-3 px-4 min-h-[44px] text-[14px] text-body hover:text-ink hover:bg-raised text-left border-t border-line \"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "instead of \"Click again to reset everything,\" \"Reset your vocabulary to 0?\"",
+          "at": "2026-11-29T11:04:21.391Z"
+        },
+        {
+          "by": "claude",
+          "text": "The second click now reads “Reset your vocabulary to 0?”",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:04:21.391Z",
+      "updated": "2026-11-29T13:27:49.488Z"
+    },
+    {
+      "id": "nmx1qglyz",
+      "n": 11,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1)",
+      "label": "div \"CalibrateTap the words you don’t know.Watch the guideComm…\"",
+      "page": "Calibrate",
+      "point": {
+        "x": 0.04435483870967742,
+        "y": 0.15993906711275477
+      },
+      "classes": "select-none md:min-h-dvh flex flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1240px] mx-auto w-full",
+      "html": "<div class=\"select-none md:min-h-dvh flex flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1240px] mx-auto w-full\"><header class=\"relative isolate shrink-0 flex flex-wrap items-center gap-x-6 gap-y-3 min-h-[48px]\"><div class=\"min-w-0 flex items-baseline gap-3 anim-rise\"><h1 class=\"text-[28px",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Find a red or red-adjacent color that works with our color scheme for marking unknown words. Blue isn't very intuitive for the action of marking a word unknown.",
+          "at": "2026-11-29T11:05:38.359Z"
+        },
+        {
+          "by": "claude",
+          "text": "Unknown words are now marked in a red-biro red (#d63b2f, and a lighter coral in dark mode), on the tiles and the Mark all unknown button.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:05:38.359Z",
+      "updated": "2026-11-29T13:27:48.792Z"
+    },
+    {
+      "id": "nmx1qhga7",
+      "n": 12,
+      "selector": "div:nth-of-type(5) > section:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(2) > p:nth-of-type(1)",
+      "label": "p \"Words are ranked by how often they appear, most common at…\"",
+      "page": "Atlas › Guide",
+      "point": {
+        "x": 0.539451779341265,
+        "y": 0.19230769230769232
+      },
+      "classes": "mt-3 text-[18px] leading-relaxed text-body max-w-[52ch]",
+      "html": "<p class=\"mt-3 text-[18px] leading-relaxed text-body max-w-[52ch]\">Words are ranked by how often they appear, most common at the top left. Filled dots are words you know.</p>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "\"how often they appear in real life\"*",
+          "at": "2026-11-29T11:06:17.642Z"
+        },
+        {
+          "by": "claude",
+          "text": "Now “…how often they appear in real life…”.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:06:17.642Z",
+      "updated": "2026-11-29T13:27:48.008Z"
+    },
+    {
+      "id": "nmx1qin6z",
+      "n": 13,
+      "selector": "div:nth-of-type(5) > section:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(2) > p:nth-of-type(1)",
+      "label": "p \"Click a dot or search to open a word. You get sentences w…\"",
+      "page": "Atlas › Guide",
+      "point": {
+        "x": 0.31176109325566614,
+        "y": 0.8247863247863247
+      },
+      "classes": "mt-3 text-[18px] leading-relaxed text-body max-w-[52ch]",
+      "html": "<p class=\"mt-3 text-[18px] leading-relaxed text-body max-w-[52ch]\">Click a dot or search to open a word. You get sentences where it’s the only word you don’t know yet. Pick one and create a flashcard.</p>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Click or search a word to view it for instant i+1 sentences. Pick sentences to create flashcards.",
+          "at": "2026-11-29T11:07:13.255Z"
+        },
+        {
+          "by": "claude",
+          "text": "Replaced with your wording.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:07:13.255Z",
+      "updated": "2026-11-29T13:27:47.481Z"
+    },
+    {
+      "id": "nmx1qjmyy",
+      "n": 14,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2)",
+      "label": "div \"Vocabulary map legend\"",
+      "page": "Atlas",
+      "point": {
+        "x": 0.07470119521912351,
+        "y": 0.5641025641025641
+      },
+      "classes": "state-legend mt-3",
+      "html": "<div class=\"state-legend mt-3\" aria-label=\"Vocabulary map legend\"><span class=\"flex items-center gap-2\"><span class=\"w-3 h-3 rounded-full\" style=\"background: var(--map-known);\"></span>Known</span><span class=\"flex items-center gap-2\"><span class=\"w-3 h-3 rounded-full\" style=\"background: var(--map-un",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Remove this key",
+          "at": "2026-11-29T11:07:59.622Z"
+        },
+        {
+          "by": "claude",
+          "text": "Removed the Known/Unknown key.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:07:59.622Z",
+      "updated": "2026-11-29T13:27:24.883Z"
+    },
+    {
+      "id": "nmx1qm88y",
+      "n": 15,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1) > input:nth-of-type(1)",
+      "label": "input \"Search vocabulary by ID, Arabic, Buckwalter or English\"",
+      "page": "Atlas",
+      "point": {
+        "x": 0.13113839285714285,
+        "y": 0.5454545454545454
+      },
+      "classes": "field min-h-[44px] pl-11 text-[15px] bg-surface border-transparent focus:bg-paper",
+      "html": "<input placeholder=\"ID, عربي, Buckwalter, English\" aria-label=\"Search vocabulary by ID, Arabic, Buckwalter or English\" class=\"field min-h-[44px] pl-11 text-[15px] bg-surface border-transparent focus:bg-paper\" value=\"\">",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "move this search bar below the Atlas title, above the Atlas.",
+          "at": "2026-11-29T11:10:00.510Z"
+        },
+        {
+          "by": "claude",
+          "text": "The search bar now sits under the Atlas title, directly above the map.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:10:00.510Z",
+      "updated": "2026-11-29T13:27:24.223Z"
+    },
+    {
+      "id": "nmx1qttkg",
+      "n": 16,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > aside:nth-of-type(1) > label:nth-of-type(1) > span:nth-of-type(1) > span:nth-of-type(2)",
+      "label": "span \"Add cards for the next most common words to your new word…\"",
+      "page": "Flashcards",
+      "point": {
+        "x": 0.3816395886293828,
+        "y": 0.7346878051757812
+      },
+      "classes": "block text-sm text-muted mt-0.5",
+      "html": "<span class=\"block text-sm text-muted mt-0.5\">Add cards for the next most common words to your new words each day.</span>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Just review cards, and ATLAS will automatically add the next most common words when you're ready.",
+          "at": "2026-11-29T11:15:54.732Z"
+        },
+        {
+          "by": "claude",
+          "text": "Replaced with your wording.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:15:54.732Z",
+      "updated": "2026-11-29T13:27:47.024Z"
+    },
+    {
+      "id": "nmx1qvmxv",
+      "n": 17,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > aside:nth-of-type(1) > label:nth-of-type(1) > span:nth-of-type(1) > span:nth-of-type(1)",
+      "label": "span \"Suggested flashcards\"",
+      "page": "Flashcards",
+      "point": {
+        "x": 0.5375287368726618,
+        "y": 0.5120959061393041
+      },
+      "classes": "flex items-center gap-2 text-[18px] font-medium text-ink",
+      "html": "<span class=\"flex items-center gap-2 text-[18px] font-medium text-ink\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-wand-sparkles w-4 h-4 text-",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Flashcard autopilot",
+          "at": "2026-11-29T11:17:19.456Z"
+        },
+        {
+          "by": "claude",
+          "text": "Renamed to Flashcard autopilot.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:17:19.456Z",
+      "updated": "2026-11-29T13:27:46.455Z"
+    },
+    {
+      "id": "nmx1qwviz",
+      "n": 18,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > aside:nth-of-type(1) > div:nth-of-type(2)",
+      "label": "div \"LearningRankWordMeaningLearnedDueReviews#200ذاتsame, self…\"",
+      "page": "Flashcards",
+      "point": {
+        "x": 0.3404810492939498,
+        "y": 0.08092052167515812
+      },
+      "html": "<div><h2 class=\"flex items-center gap-2 text-[22px] font-semibold tracking-tight text-ink mb-4\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-la",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Remove the meaning column and enable the popup dictionary to make space for this without needing a horizontal scroll bar",
+          "at": "2026-11-29T11:18:17.240Z"
+        },
+        {
+          "by": "claude",
+          "text": "Removed the Meaning column. Hovering a word now pops up its meaning. The leech marker is an icon only, and there is no horizontal scroll bar any more.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:18:17.240Z",
+      "updated": "2026-11-29T13:27:45.624Z"
+    },
+    {
+      "id": "nmx1qzbey",
+      "n": 19,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > aside:nth-of-type(1)",
+      "label": "aside \"ReviewsNew words per day5AugOctNovDecMTWTFSS1 daycurrent …\"",
+      "page": "Flashcards",
+      "point": {
+        "x": 0.36363636363636365,
+        "y": 0.011772259966386247
+      },
+      "classes": "panel lg:min-h-0 lg:overflow-y-auto custom-scrollbar px-4 md:px-6 py-6",
+      "html": "<aside class=\"panel lg:min-h-0 lg:overflow-y-auto custom-scrollbar px-4 md:px-6 py-6\"><div class=\"mb-8\"><div class=\"flex justify-between items-end gap-3 flex-wrap mb-5\"><h2 class=\"flex items-center gap-2 text-[22px] font-semibold tracking-tight text-ink\"><svg xmlns=\"http://www.w3.org/2000/svg\" width",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Shorten Learning and give it a vertical scroll bar if more space is needed for this element instead of giving the whole thing a vertical scroll bar",
+          "at": "2026-11-29T11:20:11.143Z"
+        },
+        {
+          "by": "claude",
+          "text": "The Reviews panel no longer scrolls as a whole. Learning fills the rest of the panel and scrolls on its own, with its header pinned and a word count next to the title. The Show all button is gone because the list scrolls.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:20:11.143Z",
+      "updated": "2026-11-29T13:27:44.863Z"
+    },
+    {
+      "id": "nmx1r0ue0",
+      "n": 20,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > aside:nth-of-type(1) > div:nth-of-type(1) > h2:nth-of-type(1)",
+      "label": "h2 \"Pick any dot to open its word\"",
+      "page": "Atlas",
+      "point": {
+        "x": 0.46926217734637304,
+        "y": 0.6943997211803193
+      },
+      "classes": "text-[28px] leading-[1.1] font-semibold tracking-tight text-ink",
+      "html": "<h2 class=\"text-[28px] leading-[1.1] font-semibold tracking-tight text-ink\">Pick any dot to open its word</h2>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Welcome to your Arabic Language Atlas!",
+          "at": "2026-11-29T11:21:22.389Z"
+        },
+        {
+          "by": "claude",
+          "text": "Changed to “Welcome to your Arabic Language Atlas!”",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:21:22.389Z",
+      "updated": "2026-11-29T13:27:23.723Z"
+    },
+    {
+      "id": "nmx1r0z6a",
+      "n": 21,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > aside:nth-of-type(1) > div:nth-of-type(1) > p:nth-of-type(1)",
+      "label": "p \"Start here\"",
+      "page": "Atlas",
+      "point": {
+        "x": 0.1260244670621601,
+        "y": 0.6396455482618343
+      },
+      "classes": "eyebrow",
+      "html": "<p class=\"eyebrow\">Start here</p>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Remove",
+          "at": "2026-11-29T11:21:28.591Z"
+        },
+        {
+          "by": "claude",
+          "text": "Removed.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:21:28.591Z",
+      "updated": "2026-11-29T13:27:21.524Z"
+    },
+    {
+      "id": "nmx1r2sqn",
+      "n": 22,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(2) > button:nth-of-type(2)",
+      "label": "button \"Add 39\"",
+      "page": "Atlas",
+      "point": {
+        "x": 0.4122270281675282,
+        "y": 0.6146199423341713
+      },
+      "classes": "btn-slab px-5",
+      "html": "<button class=\"btn-slab px-5\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-plus w-4 h-4\" aria-hidden=\"true\"><path d=\"M5 12h14\"></path><path d=\"",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Fix this button's width because when the number changes it pushes everything around",
+          "at": "2026-11-29T11:22:53.563Z"
+        },
+        {
+          "by": "claude",
+          "text": "The Add button now has a fixed width, so changing the number no longer moves anything.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:22:53.563Z",
+      "updated": "2026-11-29T13:27:20.524Z"
+    },
+    {
+      "id": "nmx1r4peb",
+      "n": 23,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > section:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(2) > span:nth-of-type(1)",
+      "label": "span \"Target word\"",
+      "page": "Library",
+      "point": {
+        "x": 0.4734769128382921,
+        "y": 0.5897435897435898
+      },
+      "html": "<span><i class=\"legend-swatch legend-target\" aria-hidden=\"true\"></i>Target word</span>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Remove",
+          "at": "2026-11-29T11:24:22.543Z"
+        },
+        {
+          "by": "claude",
+          "text": "Removed the Target word key.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:24:22.543Z",
+      "updated": "2026-11-29T13:27:44.015Z"
+    },
+    {
+      "id": "nmx1r6g5g",
+      "n": 24,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(1) > p:nth-of-type(1)",
+      "label": "p \"Every Arabic word, by rank.\"",
+      "page": "Atlas",
+      "point": {
+        "x": 0.47953216374269003,
+        "y": 0.47741928920950943
+      },
+      "classes": "hidden lg:block text-[15px] text-muted truncate",
+      "html": "<p class=\"hidden lg:block text-[15px] text-muted truncate\">Every Arabic word, by rank.</p>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Your map of Arabic.",
+          "at": "2026-11-29T11:25:43.849Z"
+        },
+        {
+          "by": "claude",
+          "text": "Changed to “Your map of Arabic.”",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:25:43.849Z",
+      "updated": "2026-11-29T13:23:02.198Z"
+    },
+    {
+      "id": "nmx1rb31p",
+      "n": 25,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(1) > p:nth-of-type(1)",
+      "label": "p \"Whole sentences, on schedule.\"",
+      "page": "Flashcards",
+      "point": {
+        "x": 0.5620539316343922,
+        "y": 0.47741928920950943
+      },
+      "classes": "hidden lg:block text-[15px] text-muted truncate",
+      "html": "<p class=\"hidden lg:block text-[15px] text-muted truncate\">Whole sentences, on schedule.</p>",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Get to work!\nor\nYou're done for today.\ndepending on num of cards due today",
+          "at": "2026-11-29T11:29:20.170Z"
+        },
+        {
+          "by": "claude",
+          "text": "The subtitle now reads “Get to work!” when cards are due and “You’re done for today.” when none are left.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:29:20.170Z",
+      "updated": "2026-11-29T13:27:42.894Z"
+    },
+    {
+      "id": "nmx1rc3ff",
+      "n": 26,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > form:nth-of-type(1) > input:nth-of-type(1)",
+      "label": "input \"Message your tutor\"",
+      "page": "Tutor",
+      "point": {
+        "x": 0.054292929292929296,
+        "y": 0.5012224751881467
+      },
+      "classes": "field flex-1 min-w-0 px-4 py-3 font-arabic text-[22px] leading-relaxed",
+      "html": "<input dir=\"auto\" placeholder=\"اكتب…\" aria-label=\"Message your tutor\" class=\"field flex-1 min-w-0 px-4 py-3 font-arabic text-[22px] leading-relaxed\" value=\"\">",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Write in English or Arabic...",
+          "at": "2026-11-29T11:30:07.319Z"
+        },
+        {
+          "by": "claude",
+          "text": "The placeholder is now “Write in English or Arabic…” in the regular font. Arabic you type still uses the Arabic font.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:30:07.319Z",
+      "updated": "2026-11-29T13:27:41.889Z"
+    },
+    {
+      "id": "nmx1re1m4",
+      "n": 27,
+      "selector": "#root > div:nth-of-type(1) > aside:nth-of-type(1)",
+      "label": "aside \"CalibrateAtlasFlashcardsTutorLibrary\"",
+      "page": "Library",
+      "point": {
+        "x": 0.13157894736842105,
+        "y": 0.4883853656478762
+      },
+      "classes": "hidden md:flex flex-col items-center gap-1 py-3 border-r border-line bg-paper",
+      "html": "<aside class=\"hidden md:flex flex-col items-center gap-1 py-3 border-r border-line bg-paper\"><button type=\"button\" aria-label=\"ATLAS home page\" title=\"Home page\" class=\"grid place-items-center w-12 h-12 mb-3 rounded-lg hover:bg-ink/[.06] transition-colors\"><img alt=\"\" class=\"w-9 h-9 rounded-lg\" src=",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Calibrate and Library should be in their own section apart from Atlas Flashcards and Tutor, because they're secondary/miscellaneous functions of the app.",
+          "at": "2026-11-29T11:31:38.280Z"
+        },
+        {
+          "by": "claude",
+          "text": "The rail is now Atlas, Flashcards, Tutor, then a divider, then Calibrate and Library. The phone dock uses the same order, with a divider line.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:31:38.280Z",
+      "updated": "2026-11-29T13:27:39.043Z"
+    },
+    {
+      "id": "nmx1rfdr6",
+      "n": 28,
+      "selector": "#root > div:nth-of-type(1) > aside:nth-of-type(1) > nav:nth-of-type(1) > button:nth-of-type(1)",
+      "label": "button \"Calibrate\"",
+      "page": "Calibrate",
+      "point": {
+        "x": 0.6781250014901161,
+        "y": 0.45
+      },
+      "classes": "relative flex flex-col items-center justify-center gap-1 w-[64px] h-[60px] rounded-lg text-[11px] font-medium transition-colors\n                      bg-paper text-ink shadow-[0_1px_2px_rgb(var(--shadow)/.08),0_0_0_1px_rgb(var(--line))]",
+      "html": "<button aria-label=\"Calibrate\" title=\"Calibrate\" class=\"relative flex flex-col items-center justify-center gap-1 w-[64px] h-[60px] rounded-lg text-[11px] font-medium transition-colors bg-paper text-ink shadow-[0_1px_2px_rgb(var(--shadow)/.08),0_0_0_1px_rgb(var(--line))]\" aria-current=\"page\"><svg xml",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Use a speedometer icon instead because this looks like settings",
+          "at": "2026-11-29T11:32:40.671Z"
+        },
+        {
+          "by": "claude",
+          "text": "Now a speedometer (gauge) icon.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:32:40.671Z",
+      "updated": "2026-11-29T13:27:37.150Z"
+    },
+    {
+      "id": "nmx1rg7zl",
+      "n": 29,
+      "selector": "#root > div:nth-of-type(1) > aside:nth-of-type(1) > nav:nth-of-type(1) > button:nth-of-type(2)",
+      "label": "button \"Atlas\"",
+      "page": "Calibrate",
+      "point": {
+        "x": 0.9125000014901161,
+        "y": 0.7833333333333333
+      },
+      "classes": "relative flex flex-col items-center justify-center gap-1 w-[64px] h-[60px] rounded-lg text-[11px] font-medium transition-colors\n                      text-muted hover:text-ink hover:bg-ink/[.05]",
+      "html": "<button aria-label=\"Atlas\" title=\"Atlas\" class=\"relative flex flex-col items-center justify-center gap-1 w-[64px] h-[60px] rounded-lg text-[11px] font-medium transition-colors text-muted hover:text-ink hover:bg-ink/[.05]\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Use a map icon instead of a grid icon",
+          "at": "2026-11-29T11:33:19.854Z"
+        },
+        {
+          "by": "claude",
+          "text": "Now a map icon.",
+          "at": "2026-11-29T11:38:12.598Z"
+        }
+      ],
+      "created": "2026-11-29T11:33:19.854Z",
+      "updated": "2026-11-29T13:27:36.466Z"
+    },
+    {
+      "id": "nmx1vg6ul",
+      "n": 30,
+      "selector": "div:nth-of-type(5) > section:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(1)",
+      "label": "div \"مصطلحtermضريبةtaxسحابةcloudفيinكانwasيومday\"",
+      "page": "Calibrate › Guide",
+      "point": {
+        "x": 0.421875,
+        "y": 0.12840906778971353
+      },
+      "classes": "grid place-items-center min-h-[260px] sm:min-h-[340px] bg-raised/60 border-b border-line px-6 pt-14 pb-8",
+      "html": "<div class=\"grid place-items-center min-h-[260px] sm:min-h-[340px] bg-raised/60 border-b border-line px-6 pt-14 pb-8\"><div class=\"grid place-items-center [&amp;&gt;div]:max-[400px]:[zoom:.85] [&amp;&gt;div]:max-[360px]:[zoom:.72] [&amp;&gt;div]:sm:[zoom:1.6]\" aria-hidden=\"true\"><div><div class=\"demo",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "done",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Update to use new red color",
+          "at": "2026-11-29T13:25:16.840Z"
+        },
+        {
+          "by": "claude",
+          "text": "The guide animation now marks words in the same red as the Calibrate tiles (it is shared with the landing page, so that changed too).",
+          "at": "2026-11-29T13:30:12.590Z"
+        }
+      ],
+      "created": "2026-11-29T13:25:16.840Z",
+      "updated": "2026-11-29T13:38:16.920Z"
+    },
+    {
+      "id": "nmx1vim08",
+      "n": 31,
+      "selector": "#main > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > aside:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > svg:nth-of-type(1)",
+      "label": "svg \"Review heatmap\"",
+      "page": "Flashcards",
+      "point": {
+        "x": 0.6127048025397754,
+        "y": 0.08035790299506504
+      },
+      "html": "<svg viewBox=\"0 0 337 123\" class=\"block w-full h-auto\" role=\"img\" aria-label=\"Review heatmap\"><text x=\"22\" y=\"11\" fill=\"rgb(var(--muted))\" font-size=\"10\">Aug</text><text x=\"112\" y=\"11\" fill=\"rgb(var(--muted))\" font-size=\"10\">Oct</text><text x=\"172\" y=\"11\" fill=\"rgb(var(--muted))\" font-size=\"10\">Nov<",
+      "path": "/",
+      "viewport": "2048x1050",
+      "theme": "dark",
+      "status": "fixed",
+      "thread": [
+        {
+          "by": "you",
+          "text": "Change to shades of green instead of blue",
+          "at": "2026-11-29T13:27:09.796Z"
+        },
+        {
+          "by": "claude",
+          "text": "The scheduled days (upcoming reviews) are now shades of green in light and dark mode. Past reviews keep their grey scale, and today keeps its black outline.",
+          "at": "2026-11-29T13:30:12.590Z"
+        },
+        {
+          "by": "you",
+          "text": "Make past reviews green and forecasts grayscale (like darkening the existing squares) instead",
+          "at": "2026-11-29T13:37:14.231Z"
+        },
+        {
+          "by": "claude",
+          "text": "Swapped. Past reviews are now four shades of green, darker the more you reviewed that day. Upcoming reviews are greys just a step or a few darker than the empty squares, in both light and dark mode.",
+          "at": "2026-11-29T13:47:31.463Z"
+        }
+      ],
+      "created": "2026-11-29T13:27:09.796Z",
+      "updated": "2026-11-29T13:47:31.463Z"
+    }
+  ]
+}

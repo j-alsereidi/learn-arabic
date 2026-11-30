@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Languages, LogIn, LogOut, Loader, MessageSquare, X } from 'lucide-react';
+import { LogIn, LogOut, Loader, MessageSquare, X } from 'lucide-react';
+import logo from './logo.png';
 import { authError, currentUser, phoneCode, resetPassword, signInWithEmail, signInWithGoogle, signOut, unlinkPhone } from './auth';
 
 const GoogleLogo = () => (
@@ -11,7 +12,7 @@ const GoogleLogo = () => (
   </svg>
 );
 
-const field = 'w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-ink placeholder-slate-500 outline-none focus:border-indigo-500 transition-colors';
+const field = 'field';
 
 // Sign in or create an account: email and password, or Google. Closing it (X or Esc) carries on as a guest.
 export const SignInDialog = ({ onClose }) => {
@@ -40,15 +41,14 @@ export const SignInDialog = ({ onClose }) => {
   const signup = mode === 'signup';
 
   return (
-    <div className="fixed inset-0 z-[70] bg-overlay/60 grid place-items-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-label={signup ? 'Create account' : 'Sign in'}>
-      <div className="relative w-full max-w-md my-auto bg-slate-900 border border-slate-700 rounded-2xl shadow-xl p-6 sm:p-8">
-        <button onClick={onClose} aria-label="Close" className="absolute top-3 right-3 p-2.5 rounded-lg text-slate-500 hover:text-ink hover:bg-slate-800"><X className="w-5 h-5" /></button>
-        <div className="flex flex-col items-center">
-          <div className="p-2.5 bg-indigo-600 rounded-xl"><Languages className="w-7 h-7 text-on-primary" /></div>
-          <h1 className="mt-4 text-[26px] font-semibold text-ink tracking-tight">{signup ? 'Create account' : 'Sign in'}</h1>
-        </div>
-        <p className="mt-3 text-sm leading-relaxed text-slate-400 text-center">Close this dialog to continue as a guest for this browser session.</p>
-        <form onSubmit={submit} className="mt-6 space-y-3">
+    <div className="fixed inset-0 z-[70] bg-overlay/60 grid place-items-center overflow-y-auto p-4 anim-fade" role="dialog" aria-modal="true" aria-label={signup ? 'Create account' : 'Sign in'}>
+      <div className="relative w-full max-w-[420px] my-auto bg-paper border border-line rounded-lg shadow-pop p-6 sm:p-9 anim-rise">
+        <button onClick={onClose} aria-label="Close" className="icon-btn absolute top-3 right-3"><X className="w-5 h-5" /></button>
+        <img src={logo} alt="" className="w-10 h-10 rounded-lg" />
+        <p className="eyebrow mt-6">{signup ? 'New account' : 'Welcome back'}</p>
+        <h1 className="t-h2 mt-2">{signup ? 'Create an account to keep your words' : 'Sign in to your words'}</h1>
+        <p className="mt-3 text-[16px] leading-relaxed text-muted">Close this dialog to continue as a guest for this browser session.</p>
+        <form onSubmit={submit} className="mt-7 space-y-3">
           <label htmlFor="account-email" className="field-label">Email</label>
           <input id="account-email" ref={emailRef} type="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
           <label htmlFor="account-password" className="field-label">Password</label>
@@ -56,27 +56,27 @@ export const SignInDialog = ({ onClose }) => {
                  onChange={(e) => setPassword(e.target.value)} className={field} />
           {!signup && (
             <div className="text-right -mt-1">
-              <button type="button" onClick={forgot} className="text-xs text-slate-400 hover:text-ink">Forgot password?</button>
+              <button type="button" onClick={forgot} className="inline-flex items-center min-h-[44px] text-[14px] text-body hover:text-ink underline underline-offset-4 decoration-line hover:decoration-ink">Email me a reset link</button>
             </div>
           )}
           <button type="submit" disabled={!!busy}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-600 text-on-primary font-semibold hover:bg-indigo-500 disabled:opacity-60 transition-colors">
+                  className="btn-primary w-full min-h-[48px]">
             {busy === 'email' && <Loader className="w-5 h-5 animate-spin" />}
             {signup ? 'Create account' : 'Sign in'}
           </button>
         </form>
-        {error && <p role="alert" className="mt-3 text-sm text-rose-400 text-center">{error}</p>}
-        {notice && <p role="status" className="mt-3 text-sm text-emerald-400 text-center">{notice}</p>}
-        <div className="my-5 flex items-center gap-3 text-xs text-slate-500"><span className="flex-1 h-px bg-slate-800" />or<span className="flex-1 h-px bg-slate-800" /></div>
+        {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
+        {notice && <p role="status" className="mt-3 text-sm text-body">{notice}</p>}
+        <div className="my-5 flex items-center gap-3 eyebrow"><span className="flex-1 h-px bg-line" />or<span className="flex-1 h-px bg-line" /></div>
         <button onClick={() => run('google', signInWithGoogle)} disabled={!!busy}
-                className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-ink font-semibold hover:bg-slate-700 disabled:opacity-60 transition-colors">
+                className="btn-line w-full min-h-[48px] gap-3">
           {busy === 'google' ? <Loader className="w-5 h-5 animate-spin" /> : <GoogleLogo />}
           Continue with Google
         </button>
-        <p className="mt-6 text-sm text-slate-400 text-center">
+        <p className="mt-6 text-sm text-muted">
           {signup ? 'Already have an account?' : 'No account?'}{' '}
           <button onClick={() => { setMode(signup ? 'signin' : 'signup'); setError(null); setNotice(null); }}
-                  className="text-indigo-400 hover:text-indigo-300 font-semibold">{signup ? 'Sign in' : 'Create one'}</button>
+                  className="text-link">{signup ? 'Sign in instead' : 'Create an account'}</button>
         </p>
       </div>
     </div>
@@ -85,17 +85,15 @@ export const SignInDialog = ({ onClose }) => {
 
 // For guests, in place of the account button
 export const SignInButton = ({ onClick, compact = false }) => (
-  <button onClick={onClick} aria-label="Sign in"
-          className={compact ? 'p-3 rounded-full bg-slate-800 ring-2 ring-slate-800 text-slate-300 hover:text-ink hover:ring-slate-600'
-                             : 'w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-semibold text-slate-400 hover:text-ink hover:bg-slate-800/50 transition-colors'}>
-    <LogIn className="w-5 h-5" />
-    {!compact && 'Sign in'}
+  <button onClick={onClick} aria-label="Sign in" className={compact ? 'icon-btn' : 'btn-ink'}>
+    <LogIn className="w-4 h-4" />
+    {!compact && <span className="md:max-lg:sr-only">Sign in</span>}
   </button>
 );
 
 const Avatar = ({ user, size = 'w-8 h-8' }) => user.photo
-  ? <img src={user.photo} alt="" referrerPolicy="no-referrer" className={`${size} rounded-full`} />
-  : <span className={`${size} rounded-full bg-indigo-600 text-on-primary grid place-items-center text-sm font-semibold`}>{(user.name || user.email || '?')[0].toUpperCase()}</span>;
+  ? <img src={user.photo} alt="" referrerPolicy="no-referrer" className={`${size} rounded-md`} />
+  : <span className={`${size} rounded-md bg-slab text-on-slab grid place-items-center text-sm font-semibold`}>{(user.name || user.email || '?')[0].toUpperCase()}</span>;
 
 // Texting sentences to the Library: link a phone by texting a code to the Twilio number
 const SmsSetting = ({ user, onUser }) => {
@@ -111,25 +109,24 @@ const SmsSetting = ({ user, onUser }) => {
   }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="px-4 py-3 border-t border-slate-800">
-      <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Text sentences to your Library</div>
+    <div className="px-4 py-3 border-t border-line">
+      <div className="eyebrow mb-2">Text sentences to your Library</div>
       {pending ? (
-        <div className="text-sm text-slate-300">
+        <div className="text-sm text-body">
           <div className="flex items-start justify-between gap-2">
-            <span>Text this code to <span className="font-mono text-ink">{pending.number}</span></span>
-            <button onClick={() => setPending(null)} aria-label="Cancel" className="p-0.5 rounded text-slate-500 hover:text-ink"><X className="w-4 h-4" /></button>
+            <span>Text this code to <span className="tabular-nums text-ink">{pending.number}</span></span>
+            <button onClick={() => setPending(null)} aria-label="Cancel" className="icon-btn -mt-3 -mr-3"><X className="w-4 h-4" /></button>
           </div>
-          <div className="mt-2 font-mono text-2xl tracking-[0.3em] text-indigo-300">{pending.code}</div>
-          <div className="mt-1 flex items-center gap-2 text-xs text-slate-500"><Loader className="w-3 h-3 animate-spin" />Waiting for your text</div>
+          <div className="mt-2 tabular-nums text-[28px] tracking-[0.3em] text-ink">{pending.code}</div>
+          <div className="mt-1 flex items-center gap-2 text-xs text-muted"><Loader className="w-3 h-3 animate-spin" />Waiting for your text</div>
         </div>
       ) : user.phone ? (
         <div className="flex items-center justify-between text-sm">
-          <span className="font-mono text-slate-200">{user.phone}</span>
-          <button onClick={async () => onUser(await unlinkPhone())} className="text-slate-400 hover:text-rose-400">Unlink</button>
+          <span className="tabular-nums text-ink">{user.phone}</span>
+          <button onClick={async () => onUser(await unlinkPhone())} className="btn-ghost -mr-4 hover:!text-danger">Unlink phone</button>
         </div>
       ) : (
-        <button onClick={async () => setPending(await phoneCode())}
-                className="flex items-center gap-2 text-sm text-slate-300 hover:text-ink">
+        <button onClick={async () => setPending(await phoneCode())} className="btn-ghost -ml-4 text-[14px]">
           <MessageSquare className="w-4 h-4" />Link a phone
         </button>
       )}
@@ -137,8 +134,8 @@ const SmsSetting = ({ user, onUser }) => {
   );
 };
 
-// The account button and its settings panel. up: the panel opens above the button (sidebar), else below (phones).
-export const AccountMenu = ({ user, onUser, up = true, compact = false }) => {
+// The account button and its settings panel. up: the panel opens above the button, else below (the masthead).
+export const AccountMenu = ({ user, onUser, up = true }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -152,25 +149,22 @@ export const AccountMenu = ({ user, onUser, up = true, compact = false }) => {
 
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(o => !o)} aria-label="Account" aria-expanded={open}
-              className={compact ? 'rounded-full ring-2 ring-slate-800 hover:ring-slate-600'
-                                 : 'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:text-ink hover:bg-slate-800/50 transition-colors'}>
+      <button onClick={() => setOpen(o => !o)} aria-label="Account" aria-expanded={open} title={user.name || user.email}
+              className="grid place-items-center w-11 h-11 rounded-md hover:bg-raised transition-colors">
         <Avatar user={user} />
-        {!compact && <span className="min-w-0 truncate text-sm font-semibold">{user.name || user.email}</span>}
       </button>
       {open && (
-        <div className={`absolute z-50 w-72 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden
-                         ${up ? 'bottom-full mb-2 left-0' : 'top-full mt-2 right-0'}`}>
+        <div className={`absolute z-50 w-72 pop overflow-hidden anim-rise ${up ? 'bottom-full mb-2 left-0' : 'top-full mt-2 right-0'}`}>
           <div className="px-4 py-3 flex items-center gap-3">
             <Avatar user={user} size="w-10 h-10" />
             <div className="min-w-0">
               {user.name && <div className="text-sm font-semibold text-ink truncate">{user.name}</div>}
-              <div className="text-xs text-slate-400 truncate">{user.email}</div>
+              <div className="text-xs text-muted truncate">{user.email}</div>
             </div>
           </div>
           {user.twilio_number && <SmsSetting user={user} onUser={onUser} />}
           <button onClick={async () => { await signOut(); window.location.reload(); }}
-                  className="w-full flex items-center gap-3 px-4 py-3 border-t border-slate-800 text-sm text-slate-300 hover:text-ink hover:bg-slate-800/50">
+                  className="w-full flex items-center gap-3 px-4 min-h-[48px] border-t border-line text-sm text-body hover:text-ink hover:bg-raised">
             <LogOut className="w-4 h-4" />Sign out
           </button>
         </div>

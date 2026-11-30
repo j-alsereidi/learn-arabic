@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { SquarePen, SendHorizontal, Copy, Check, Languages, BookmarkPlus, RotateCw, Loader, SquareArrowOutUpRight } from 'lucide-react';
 import { InteractiveSentence } from './InteractiveSentence';
+import { PageHeader, Guide, useGuide } from './ui';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
 
@@ -10,7 +11,7 @@ const IconButton = ({ label, onClick, disabled, children }) => (
     disabled={disabled}
     title={label}
     aria-label={label}
-    className="inline-flex items-center justify-center gap-2 min-h-10 px-3 py-2 rounded-lg text-sm text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:hover:bg-transparent"
+    className="btn-ghost px-3 text-sm text-muted disabled:hover:bg-transparent"
   >
     {children}<span>{label}</span>
   </button>
@@ -43,26 +44,26 @@ const TutorMessage = ({ message, known, onToggle, onViewSentence }) => {
 
   return (
     <div className="flex flex-col items-start max-w-full sm:max-w-[90%]">
-      <div className="tutor-message bg-slate-950 border border-slate-800 rounded-2xl px-5 sm:px-7 py-6">
+      <div className="bg-surface border border-line rounded-lg rounded-ss-none px-5 sm:px-7 py-5 anim-rise">
         <InteractiveSentence
           tokens={message.tokens}
           known={known}
           onToggle={onToggle}
-          className="gap-x-1.5 text-2xl leading-[1.9]"
+          className="gap-x-2 text-[28px] leading-[1.9]"
         />
-        {showEnglish && <p className="mt-2 pt-2 border-t border-slate-800 text-base leading-relaxed text-slate-300">{message.english}</p>}
+        {showEnglish && <p className="mt-3 pt-3 border-t border-line text-[16px] leading-relaxed text-body anim-fade">{message.english}</p>}
       </div>
       <div className="flex flex-wrap gap-1 mt-2">
         <IconButton label="Translation" onClick={() => setShowEnglish(s => !s)}>
-          <Languages className={`w-4 h-4 ${showEnglish ? 'text-indigo-400' : ''}`} />
+          <Languages className={`w-4 h-4 ${showEnglish ? 'text-ink' : ''}`} />
         </IconButton>
         <IconButton label="Copy" onClick={copy}>
-          {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+          {copied ? <Check className="w-4 h-4 text-ink" /> : <Copy className="w-4 h-4" />}
         </IconButton>
         {savedId
-          ? <IconButton label="View flashcard" onClick={() => onViewSentence?.(savedId)}><SquareArrowOutUpRight className="w-4 h-4 text-emerald-400" /></IconButton>
+          ? <IconButton label="View flashcard" onClick={() => onViewSentence?.(savedId)}><SquareArrowOutUpRight className="w-4 h-4 text-ink" /></IconButton>
           : <button onClick={saveFlashcard} onMouseLeave={() => setArmed(false)} title={unknown.length > 1 ? `Save as ${unknown.length} flashcards` : 'Save as flashcard'}
-                    className={`inline-flex items-center justify-center gap-1.5 min-w-[12rem] p-2.5 rounded-lg text-sm transition-colors ${armed ? 'bg-indigo-600 text-on-primary px-2.5' : 'text-slate-500 hover:text-slate-200 hover:bg-slate-800'}`}>
+                    className={`btn min-w-[12rem] px-3 text-sm ${armed ? 'bg-signal text-on-signal' : 'text-muted hover:text-ink hover:bg-raised/70'}`}>
               <BookmarkPlus className="w-4 h-4" /><span className={armed ? 'hidden' : ''}>Save as flashcard</span>{armed && `Add ${unknown.length} flashcards?`}
             </button>}
       </div>
@@ -73,6 +74,7 @@ const TutorMessage = ({ message, known, onToggle, onViewSentence }) => {
 // onReply: called whenever a tutor message arrives (the app highlights the Tutor tab if you're elsewhere)
 // onViewSentence: open a saved flashcard in the Library
 const TutorView = ({ onReply, onViewSentence }) => {
+  const guide = useGuide('tutor');
   const [scenario, setScenario] = useState('');
   const [messages, setMessages] = useState([]); // {role: 'tutor', arabic, english, tokens} | {role: 'user', text}
   const [known, setKnown] = useState({}); // lemma_id -> known, for toggles made in this chat
@@ -143,38 +145,37 @@ const TutorView = ({ onReply, onViewSentence }) => {
 
   return (
     <div className="tutor-view max-w-4xl mx-auto flex flex-col">
-      <div className="flex flex-wrap items-start gap-4 pb-4 border-b border-slate-700">
-        <div className="flex-1 min-w-0"><h1 className="page-heading">Tutor</h1><p className="page-description">Practise Arabic through conversation.</p><p className="mt-3 text-sm leading-relaxed text-accent min-h-[1.25rem]">{scenario}</p></div>
-        <IconButton label="New chat" onClick={() => setChatId(id => id + 1)}>
-          <SquarePen className="w-5 h-5" />
-        </IconButton>
-      </div>
+      <PageHeader compact title="Tutor" tagline="Conversation at your level." onGuide={guide.show}>
+        <button type="button" onClick={() => setChatId(id => id + 1)} className="btn-ink"><SquarePen className="w-4 h-4" />New chat</button>
+      </PageHeader>
+      <Guide id="tutor" {...guide} />
+      {scenario && <p className="pt-4 text-[16px] leading-relaxed text-body flex gap-3 anim-fade"><span className="eyebrow shrink-0 pt-0.5">Scene</span>{scenario}</p>}
 
-      {messages.some(m => m.role === 'tutor') && <div className="state-legend pt-3"><span><i className="legend-swatch bg-emerald-500" aria-hidden="true" />Known word</span><span><i className="legend-swatch bg-rose-500" aria-hidden="true" />Unknown word</span></div>}
-      <div className="conversation-surface flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-6 pt-6 pb-5 pr-2">
+      {messages.some(m => m.role === 'tutor') && <div className="state-legend pt-3"><span><i className="legend-swatch bg-ink" aria-hidden="true" />Known word</span><span><i className="legend-swatch bg-signal" aria-hidden="true" />Unknown word · tap to switch</span></div>}
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-6 pt-6 pb-5 pr-2">
         {messages.map((m, i) => m.role === 'tutor'
           ? <TutorMessage key={i} message={m} known={known} onToggle={toggleKnown} onViewSentence={onViewSentence} />
           : (
-            <div key={i} dir="auto" className="self-end max-w-[90%] break-words bg-indigo-600 text-on-primary font-arabic text-xl rounded-2xl rounded-tr-sm px-5 py-3">
+            <div key={i} dir="auto" className="self-end max-w-[90%] break-words bg-slab text-on-slab font-arabic text-[22px] rounded-lg rounded-se-none px-5 py-3 anim-rise">
               {m.text}
             </div>
           )
         )}
         {waiting && messages.length === 0 && (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center text-slate-400">
-            <Loader className="w-7 h-7 animate-spin text-indigo-400" />
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center text-muted">
+            <Loader className="w-6 h-6 animate-spin" />
             <p className="whitespace-pre-line leading-relaxed">{'Loading a new conversation.\nThis might take a minute.'}</p>
           </div>
         )}
         {waiting && messages.length > 0 && (
-          <div className="flex gap-1 bg-slate-900 border border-slate-800 rounded-2xl rounded-tl-sm px-5 py-4 w-fit">
+          <div className="flex gap-2 bg-surface border border-line rounded-lg rounded-ss-none px-5 py-4 w-fit" aria-label="The tutor is writing">
             {[0, 150, 300].map(delay => (
-              <span key={delay} className="w-2 h-2 rounded-full bg-slate-500 animate-bounce" style={{ animationDelay: `${delay}ms` }} />
+              <span key={delay} className="w-2 h-2 bg-muted animate-pulse" style={{ animationDelay: `${delay}ms` }} />
             ))}
           </div>
         )}
         {error && (
-          <div className="flex items-center gap-2 text-sm text-rose-400">
+          <div role="alert" className="flex items-center gap-2 text-sm text-danger">
             {error}
             <IconButton label="Retry" onClick={() => request(messages, scenario)}>
               <RotateCw className="w-4 h-4" />
@@ -184,20 +185,20 @@ const TutorView = ({ onReply, onViewSentence }) => {
         <div ref={endRef} />
       </div>
 
-      <form onSubmit={send} className="flex shrink-0 gap-2 pt-4 border-t border-slate-700">
+      <form onSubmit={send} className="flex shrink-0 gap-2 pt-4 border-t border-line">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           dir="auto"
           placeholder="اكتب…"
           aria-label="Message your tutor"
-          className="flex-1 min-w-0 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 font-arabic text-[22px] leading-relaxed text-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder:text-slate-500"
+          className="field flex-1 min-w-0 px-4 py-3 font-arabic text-[22px] leading-relaxed"
         />
         <button
           type="submit"
           disabled={!input.trim() || waiting}
           aria-label="Send"
-          className="px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-on-primary transition-colors disabled:opacity-40 disabled:hover:bg-indigo-600"
+          className="btn-primary px-5"
         >
           <SendHorizontal className="w-5 h-5" />
         </button>
