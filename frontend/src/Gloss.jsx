@@ -19,8 +19,8 @@ export const formatGloss = (gloss) => {
 
 // mx-auto: a w-max block ignores text-align, so centre it explicitly (it otherwise hugs the right inside RTL text)
 const Gloss = ({ text }) => (
-  <div dir="ltr" className="whitespace-normal w-max max-w-xs mx-auto text-slate-300">
-    {formatGloss(text) || <span className="text-slate-500 italic">No translation</span>}
+  <div dir="ltr" className="whitespace-normal w-max max-w-xs mx-auto text-body">
+    {formatGloss(text) || <span className="text-muted italic">No translation</span>}
   </div>
 );
 

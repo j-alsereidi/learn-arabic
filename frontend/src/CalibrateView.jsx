@@ -1,13 +1,45 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ArrowRight, ArrowLeft, Check, ListX, CheckCircle2, Loader, Download, Upload, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Check, ListX, CheckCircle2, Loader, Download, Upload, RotateCcw, MoreHorizontal } from 'lucide-react';
 import { formatGloss } from './Gloss';
+import { PageHeader, Guide, useGuide } from './ui';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
 
 // Pages of 20 lemmas: tap (or drag across) the unknown ones, then submit; the rest count as known.
-// Submitted pages form a history to browse back and forth and re-submit. Dashed tiles = not saved yet.
+// Submitted pages form a history to browse back and forth and re-submit.
 // See app_package/calibrate.py.
-const CalibrateView = ({ onClose }) => {
+// Word-list chores, out of the way: export, import, and reset (two clicks)
+const MoreMenu = ({ onExport, onImport, onReset, resetArmed, onDisarm }) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (!ref.current?.contains(e.target)) { setOpen(false); onDisarm(); } };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open, onDisarm]);
+  const item = 'w-full flex items-center gap-3 px-4 min-h-[44px] text-[14px] text-body hover:text-ink hover:bg-raised text-left';
+  return (
+    <div ref={ref} className="relative" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setOpen(false); }}>
+      <button onClick={() => setOpen(o => !o)} aria-label="Word list options" aria-expanded={open} title="Word list options"
+              className="grid place-items-center w-12 h-12 rounded-md border border-line text-body hover:text-ink hover:border-ink transition-colors">
+        <MoreHorizontal className="w-5 h-5" />
+      </button>
+      {open && (
+        <div className="absolute bottom-full mb-2 left-0 z-30 w-60 pop overflow-hidden anim-rise">
+          <button onClick={() => { onExport(); setOpen(false); }} className={item}><Download className="w-4 h-4" />Export known words</button>
+          <button onClick={() => { onImport(); setOpen(false); }} className={item}><Upload className="w-4 h-4" />Import known words</button>
+          <button onClick={onReset} className={`${item} border-t border-line ${resetArmed ? '!bg-danger !text-paper' : ''}`}>
+            <RotateCcw className="w-4 h-4" />{resetArmed ? 'Reset your vocabulary to 0?' : 'Reset all to unknown'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
+  const guide = useGuide('calibrate');
   const [page, setPage] = useState(null); // {step_id, steps, stratum, mode, manual, unknown, lemmas, strata}
   const [unknown, setUnknown] = useState(new Set());
   const [busy, setBusy] = useState(false);
@@ -28,6 +60,10 @@ const CalibrateView = ({ onClose }) => {
 
   const loadNext = useCallback(() => request(`/api/calibrate${sweeping.current == null ? '' : `?stratum=${sweeping.current}`}`), [request]);
   useEffect(() => { loadNext(); }, [loadNext]);
+  // Report only the current automatic flow, never infer completion from a history page.
+  useEffect(() => {
+    if (page?.step_id === null) onStatus?.(page);
+  }, [page, onStatus]);
 
   // page.step_id is null on the next (unsubmitted) page, which sits after the last submitted one
   const position = page ? (page.step_id === null ? page.steps.length : page.steps.indexOf(page.step_id)) : 0;
@@ -103,62 +139,55 @@ const CalibrateView = ({ onClose }) => {
   if (!page) return null;  // the page is quick to load: a spinner swapping for the grid looked like a zoom
 
   const allUnknown = page.lemmas.length > 0 && unknown.size === page.lemmas.length;
-  const saved = new Set(page.unknown);
-  // Not in the database yet: everything on the next page, or a tile changed on a submitted page
-  const pending = (id) => page.step_id === null || saved.has(id) !== unknown.has(id);
-  const iconButton = 'p-3 rounded-xl border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors disabled:opacity-30 disabled:hover:bg-transparent';
+  const iconButton = 'grid place-items-center w-12 h-12 rounded-md border border-line text-body hover:text-ink hover:border-ink transition-colors disabled:opacity-30 disabled:hover:border-line';
 
   return (
-    <div className="space-y-8 select-none">
-      <div className="flex items-center gap-4">
-        <div className="flex-1 flex gap-1">
-          {page.strata.map((s, i) => (
-            <button
-              key={i}
-              // a stratum with words left to judge is swept; a fully swept one opens at its first saved page
-              onClick={() => { if (s.open) { sweeping.current = i; loadNext(); } else if (s.step != null) request(`/api/calibrate/steps/${s.step}`); }}
-              title={`${s.lo}–${s.hi}`}
-              aria-label={`Ranks ${s.lo} to ${s.hi}`}
-              className="flex-1 py-2 group"
-            >
-              <div className={`h-2.5 rounded-full bg-rose-500/60 overflow-hidden flex group-hover:opacity-80 transition-opacity
-                ${i === page.stratum && page.mode !== 'done' ? 'ring-2 ring-indigo-500 ring-offset-2 ring-offset-slate-950' : ''}`}>
-                <div className="h-full bg-emerald-500/70" style={{ width: `${(100 * s.known) / s.size}%` }} />
-              </div>
-            </button>
-          ))}
+    <div className="select-none md:min-h-dvh flex flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1240px] mx-auto w-full">
+      <PageHeader title="Calibrate" tagline="Tap the words you don’t know." onGuide={guide.show} onClose={onClose} />
+      <Guide id="calibrate" {...guide} />
+      {/* Frequency ranges: one bar from common to rare across the window; each segment fills as its words are judged known */}
+      <div>
+        <div className="flex gap-1">
+          {page.strata.map((s, i) => {
+            const current = i === page.stratum && page.mode !== 'done';
+            return (
+              <button
+                key={i}
+                // a stratum with words left to judge is swept; a fully swept one opens at its first saved page
+                onClick={() => { if (s.open) { sweeping.current = i; loadNext(); } else if (s.step != null) request(`/api/calibrate/steps/${s.step}`); }}
+                title={`Words ${s.lo.toLocaleString('en-US')}–${s.hi.toLocaleString('en-US')} by frequency`}
+                aria-label={`Ranks ${s.lo} to ${s.hi}`} aria-current={current || undefined}
+                className="flex-1 min-w-0 min-h-11 flex items-center group"
+              >
+                <span className={`block w-full overflow-hidden rounded-full transition-[height,opacity] duration-200 group-hover:opacity-75 ${current ? 'h-3 outline outline-2 outline-offset-2 outline-signal' : 'h-2 opacity-40'}`}
+                      style={{ background: 'var(--map-unknown)' }}>
+                  <span className="block h-full" style={{ width: `${(100 * s.known) / s.size}%`, background: 'var(--map-known)' }} />
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <button onClick={exportKnown} title="Export knownwords.txt" aria-label="Export knownwords.txt" className="p-1.5 rounded-md text-slate-500 hover:text-white hover:bg-slate-800 transition-colors">
-          <Download className="w-5 h-5" />
-        </button>
-        <button onClick={() => fileInput.current.click()} title="Import knownwords.txt" aria-label="Import knownwords.txt" className="p-1.5 rounded-md text-slate-500 hover:text-white hover:bg-slate-800 transition-colors">
-          <Upload className="w-5 h-5" />
-        </button>
-        <input ref={fileInput} type="file" accept=".txt,text/plain" onChange={importKnown} className="hidden" />
-        {notFound.length > 0 && (
-          <span title={notFound.join(', ')} className="text-xs text-rose-400 whitespace-nowrap">−{notFound.length}</span>
-        )}
-        <button
-          onClick={reset}
-          onMouseLeave={() => setResetArmed(false)}
-          title="Reset all to unknown"
-          aria-label="Reset all to unknown"
-          className={`flex items-center gap-1.5 p-1.5 rounded-md text-sm transition-colors
-            ${resetArmed ? 'bg-rose-600 text-white' : 'text-slate-500 hover:text-white hover:bg-slate-800'}`}
-        >
-          <RotateCcw className="w-5 h-5" />
-          {resetArmed && <span className="pr-1">Reset all?</span>}
-        </button>
-        <button onClick={onClose} title="Close" aria-label="Close" className="p-1.5 rounded-md text-slate-500 hover:text-white hover:bg-slate-800 transition-colors">
-          <X className="w-5 h-5" />
-        </button>
+        <div className="flex items-center gap-3 eyebrow">
+          <span>Common</span>
+          <span className="flex-1 h-px" style={{ background: 'linear-gradient(to right, rgb(var(--ink)), rgb(var(--line)))' }} aria-hidden="true" />
+          <span>Rare</span>
+        </div>
       </div>
 
+      {/* the page of words fills the workspace, under the level it comes from */}
+      <div className="flex-1">
+      {page.mode !== 'done' && <h2 className="mb-4 text-[22px] font-semibold tracking-tight text-ink">Level {page.stratum + 1} <span className="font-normal text-muted">of {page.strata.length}</span></h2>}
       {page.mode === 'done' ? (
-        <div className="flex justify-center py-24">
-          <CheckCircle2 className="w-16 h-16 text-emerald-500" />
+        <div className="border-y border-line py-12 sm:py-16 anim-rise">
+          <CheckCircle2 className="w-8 h-8 text-ink mb-6" />
+          <h2 className="t-h1">Your starting point is ready</h2>
+          <p className="mt-3 text-[18px] text-muted leading-relaxed max-w-xl">You can revisit any part of the bar above.</p>
+          <button onClick={onClose} className="btn-primary mt-8 min-h-[52px] px-6 text-[16px]">
+            {initialEntry ? 'Continue to Atlas' : 'Return to learning'}<ArrowRight className="w-4 h-4" />
+          </button>
         </div>
       ) : (
+        <>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3" dir="rtl">
           {page.lemmas.map(l => {
             const isUnknown = unknown.has(l.lemma_id);
@@ -170,22 +199,24 @@ const CalibrateView = ({ onClose }) => {
                   onMouseEnter={() => painting !== null && mark(l.lemma_id, painting)}
                   onClick={(e) => e.detail === 0 && mark(l.lemma_id, !isUnknown)} // keyboard (Space); mouse is handled on press
                   aria-pressed={isUnknown}
-                  className={`w-full h-28 flex flex-col items-center justify-center rounded-xl border-2 transition-colors
-                    ${pending(l.lemma_id) ? 'border-dashed' : ''}
+                  className={`relative w-full min-h-[7.5rem] py-4 flex flex-col items-center justify-center rounded-md border transition-[background-color,border-color,color,transform] duration-200 active:scale-[.98]
                     ${isUnknown
-                      ? 'bg-rose-500/15 border-rose-500/50 text-rose-300'
-                      : 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'}`}
+                      ? 'bg-miss/[.08] border-miss text-miss'
+                      : 'bg-surface border-line text-ink hover:border-muted'}`}
                 >
-                  <span className="font-arabic text-3xl">{l.plaintext}</span>
-                  <span dir="ltr" className="mt-1 px-3 max-w-full line-clamp-2 text-xs text-slate-400">{formatGloss(l.translation)}</span>
+                  <span className="font-arabic text-[28px] leading-[1.7]">{l.plaintext}</span>
+                  <span dir="ltr" className="mt-1 px-3 max-w-full line-clamp-2 text-[14px] text-muted">{formatGloss(l.translation)}</span>
                 </button>
               </div>
             );
           })}
         </div>
+        </>
       )}
 
-      <div className="flex justify-between">
+      </div>
+      {/* the action bar stays at the bottom of the window */}
+      <div className="md:sticky md:bottom-4 z-10 flex flex-wrap gap-3 justify-between px-3 py-3 rounded-xl bg-paper shadow-pop">
         <div className="flex gap-2">
           <button onClick={back} disabled={position === 0 || busy} title="Previous page" aria-label="Previous page" className={iconButton}>
             <ArrowLeft className="w-5 h-5" />
@@ -193,12 +224,15 @@ const CalibrateView = ({ onClose }) => {
           <button onClick={forward} disabled={page.step_id === null || busy} title="Next page" aria-label="Next page" className={iconButton}>
             <ArrowRight className="w-5 h-5" />
           </button>
+          <MoreMenu onExport={exportKnown} onImport={() => fileInput.current.click()} onReset={reset} resetArmed={resetArmed} onDisarm={() => setResetArmed(false)} />
+          <input ref={fileInput} type="file" accept=".txt,text/plain" onChange={importKnown} className="hidden" />
+          {notFound.length > 0 && <span title={notFound.join(', ')} className="self-center tabular-nums text-xs text-danger whitespace-nowrap">{notFound.length} not found</span>}
           {page.mode !== 'done' && (
             <button
               onClick={() => setUnknown(allUnknown ? new Set() : new Set(page.lemmas.map(l => l.lemma_id)))}
               title="Mark all unknown"
               aria-label="Mark all unknown"
-              className={allUnknown ? 'p-3 rounded-xl border border-rose-500/50 text-rose-300 bg-rose-500/15 transition-colors' : iconButton}
+              className={allUnknown ? 'grid place-items-center w-12 h-12 rounded-md border border-miss text-miss bg-miss/10 transition-colors' : iconButton}
             >
               <ListX className="w-5 h-5" />
             </button>
@@ -210,9 +244,9 @@ const CalibrateView = ({ onClose }) => {
             disabled={busy}
             title="Save and continue"
             aria-label="Save and continue"
-            className="px-6 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-colors disabled:opacity-50"
+            className="btn-primary min-h-12 px-6"
           >
-            {busy ? <Loader className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
+            {busy ? <Loader className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}<span>Save and continue</span>
           </button>
         )}
       </div>

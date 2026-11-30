@@ -1,10 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { 
-  BookOpen, 
-  Type, 
+import {
+  BookOpen,
+  Type,
   Trash2,
   Save,
-  Languages, 
+  Languages,
   Edit3,
   CheckCircle2,
   XCircle,
@@ -22,6 +22,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import Gloss, { formatGloss } from './Gloss';
+import { PageHeader, Guide, useGuide } from './ui';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
 
@@ -32,11 +33,11 @@ const stripDiacritics = (text) => {
     return text
         .normalize('NFD')
         .replace(/[\u064B-\u065F\u0640\u0670]/g, '')
-        .replace(/[؟،!.,;:]/g, ''); 
+        .replace(/[؟،!.,;:]/g, '');
 };
 
 const KnownBadge = ({ known }) => (
-  <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${known ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}`}>
+  <span className={`chip ${known ? 'bg-slab text-on-slab' : 'bg-raised text-body'}`}>
     {known ? 'Known' : 'Learning'}
   </span>
 );
@@ -46,12 +47,12 @@ const KnownBadge = ({ known }) => (
 const Tooltip = ({ children, content }) => {
   const [isVisible, setIsVisible] = useState(false);
   return (
-    <div className="relative inline-block" onMouseEnter={() => setIsVisible(true)} onMouseLeave={() => setIsVisible(false)}>
+    <div className="relative inline-block" onMouseEnter={() => setIsVisible(true)} onMouseLeave={() => setIsVisible(false)}
+         onFocus={() => setIsVisible(true)} onBlur={() => setIsVisible(false)}>
       {children}
       {isVisible && (
-        <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-slate-800 text-white text-xs rounded-lg shadow-xl border border-slate-700 whitespace-nowrap z-50 animate-in fade-in zoom-in duration-200 pointer-events-none">
+        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 pop text-ink text-xs whitespace-nowrap z-50 anim-rise pointer-events-none">
           {content}
-          <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-slate-800"></div>
         </div>
       )}
     </div>
@@ -63,13 +64,13 @@ const TableRow = ({ data, columns, onClick, isActive, className = "", rowRef }) 
     ref={rowRef}
     onClick={onClick}
     className={`
-      border-b border-slate-800/50 cursor-pointer transition-colors duration-200
-      ${isActive ? 'bg-indigo-500/10 hover:bg-indigo-500/20' : 'hover:bg-slate-800/50'}
+      border-b border-line cursor-pointer transition-colors duration-200
+      ${isActive ? 'bg-surface shadow-[inset_3px_0_0_rgb(var(--signal))]' : 'hover:bg-surface'}
       ${className}
     `}
   >
     {columns.map((col, idx) => (
-      <td key={idx} className={`p-4 text-sm ${col.align === 'right' ? 'text-right' : 'text-left'} ${col.isArabic ? 'font-arabic text-lg' : 'text-slate-300'}`}>
+      <td key={idx} dir={col.isArabic ? 'rtl' : undefined} className={`px-4 py-3 ${col.align === 'right' ? 'text-right' : 'text-left'} ${col.isArabic ? 'font-arabic text-[22px] leading-relaxed text-ink' : 'text-sm text-body'}`}>
         {col.render ? col.render(data) : data[col.key]}
       </td>
     ))}
@@ -80,12 +81,13 @@ const TableRow = ({ data, columns, onClick, isActive, className = "", rowRef }) 
 // Opens on a new-flashcard creator; picking a sentence opens it in the editor. focusSentenceId: open that one
 // (e.g. the Tutor's "view flashcard"); onOpenWord: show a lemma on Atlas.
 const LibraryView = ({ focusSentenceId, onOpenWord }) => {
+  const guide = useGuide('library');
   // Data State
   const [sentences, setSentences] = useState([]);
   const [words, setWords] = useState([]);
   const [lemmas, setLemmas] = useState([]);
   const [wordInstances, setWordInstances] = useState([]);
-  
+
   // UI State
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -94,7 +96,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
   const [highlightedWordId, setHighlightedWordId] = useState(null);
   const [translationInput, setTranslationInput] = useState("");
   const [isTranslating, setIsTranslating] = useState(false);
-  
+
   const [isEditingSentence, setIsEditingSentence] = useState(false);
   const [editingSentenceText, setEditingSentenceText] = useState("");
 
@@ -142,7 +144,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
     } finally {
       setLoading(false);
     }
-  }, []); 
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -195,7 +197,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
     return matches(word.plaintext, lemma?.plaintext, word.translation, formatGloss(lemma?.translation), word.lemma_id);
   });
 
-  const sentenceTokens = selectedSentence 
+  const sentenceTokens = selectedSentence
     ? selectedSentence.plaintext.split(' ').map((token, index) => {
         const explicitLink = wordInstances.find(
             i => i.sentence_id === selectedSentenceId && i.index === index
@@ -212,7 +214,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
             }
         }
 
-        const cleanToken = token.replace(/[؟،!.,;:]/g, ''); 
+        const cleanToken = token.replace(/[؟،!.,;:]/g, '');
         const exactMatch = words.find(w => w.plaintext === cleanToken || w.plaintext === token);
         if (exactMatch) {
             return {
@@ -238,7 +240,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
             return {
                 text: token,
                 status: 'ambiguous',
-                candidates: fuzzyMatches, 
+                candidates: fuzzyMatches,
                 index
             };
         }
@@ -274,9 +276,9 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
         if (isEditingSentence) {
              setEditingSentenceText(selectedSentence.plaintext);
         }
-        setDeleteConfirmSentence(false); 
+        setDeleteConfirmSentence(false);
     }
-  }, [selectedSentenceId, selectedSentence, isEditingSentence]); 
+  }, [selectedSentenceId, selectedSentence, isEditingSentence]);
 
   const handleWordClick = async (token) => {
     const {wordData, text, status, candidates, index} = token;
@@ -291,7 +293,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
     } else {
       setIsEditingWord(true);
       setEditingWordId(null);
-      setDeleteConfirmWord(false); 
+      setDeleteConfirmWord(false);
       setEditingWord(stripDiacritics(text));
       setEditingLemma("");
       setEditingWordTrans("");
@@ -327,7 +329,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
     setEditingLemma(lemma?.plaintext || "");
     setEditingWordTrans(word.translation);
     setEditingLemmaTrans(lemma?.translation || "");
-    setDeleteConfirmWord(false); 
+    setDeleteConfirmWord(false);
     scrollToEditor();
   };
 
@@ -539,7 +541,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
 
 	const handleSelectAmbiguousCandidate = async (word) => {
 			if (!ambiguityModal) return;
-			
+
 			try {
 					const response = await fetch(`${API_BASE}/api/link-word`, {
 							method: 'POST',
@@ -550,7 +552,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
 									word_id: word.word_id
 							})
 					});
-					
+
 					if (response.ok) {
 							setAmbiguityModal(null);
 							await fetchData(); // Refresh to see the new 'linked' status
@@ -577,7 +579,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
         if (response.ok) {
             closeSentence();
             await fetchData();
-            setDeleteConfirmSentence(false); 
+            setDeleteConfirmSentence(false);
         } else {
             alert("Failed to delete sentence.");
             setDeleteConfirmSentence(false);
@@ -595,7 +597,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
   };
 
   const handleDeleteWord = async () => {
-    if (!editingWordId) return; 
+    if (!editingWordId) return;
     try {
         const response = await fetch(`${API_BASE}/api/delete-word/${editingWordId}`, { method: 'DELETE' });
         const result = await response.json();
@@ -627,7 +629,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
         const response = await fetch(`${API_BASE}/api/update-sentence/${selectedSentenceId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
+            body: JSON.stringify({
                 plaintext: textToSend,
                 translation: translationInput,
                 target_lemma_id: pendingTarget
@@ -650,7 +652,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
         const response = await fetch(`${API_BASE}/api/create-sentence`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
+            body: JSON.stringify({
                 plaintext: editingSentenceText,
                 translation: translationInput
             })
@@ -670,53 +672,53 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
   };
 
   // --- Render (Component Scoped) ---
-  
+
   // Ambiguity Modal
   const AmbiguityModal = () => {
     if (!ambiguityModal) return null;
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in duration-200">
-                <div className="p-6 border-b border-slate-800 flex justify-between items-center bg-slate-950/50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay/50 anim-fade">
+            <div className="bg-paper border border-line rounded-lg shadow-pop max-w-lg w-full overflow-hidden anim-rise">
+                <div className="p-6 border-b border-line flex justify-between items-center">
                     <div>
-                        <h3 className="text-lg font-medium text-indigo-400">Multiple Matches Found</h3>
-                        <p className="text-slate-400 text-sm mt-1">
-                            The word <span className="text-white font-arabic mx-1">"{ambiguityModal.tokenText}"</span> matches multiple entries.
+                        <h3 className="text-[22px] font-semibold tracking-tight text-ink">Which word is it?</h3>
+                        <p className="text-muted text-sm mt-1">
+                            The word <span className="text-ink font-arabic mx-1">"{ambiguityModal.tokenText}"</span> matches multiple entries.
                         </p>
                     </div>
-                    <button onClick={() => setAmbiguityModal(null)} className="text-slate-500 hover:text-white">
+                    <button onClick={() => setAmbiguityModal(null)} aria-label="Close" className="icon-btn">
                         <X className="w-5 h-5" />
                     </button>
                 </div>
-                <div className="p-4 bg-slate-900 max-h-[60vh] overflow-y-auto">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Select the correct meaning:</p>
+                <div className="p-4 max-h-[60vh] overflow-y-auto">
+                    <p className="eyebrow mb-3">Choose the meaning used here</p>
                     <div className="space-y-2">
                         {ambiguityModal.candidates.map(candidate => (
                             <button
                                 key={candidate.word_id}
                                 onClick={() => handleSelectAmbiguousCandidate(candidate)}
-                                className="w-full flex items-center justify-between p-4 rounded-lg bg-slate-800 hover:bg-indigo-600/20 border border-slate-700 hover:border-indigo-500 transition-all group text-left"
+                                className="w-full flex items-center justify-between p-4 rounded-md bg-surface border border-line hover:border-ink transition-colors group text-left"
                             >
                                 <div>
-                                    <div className="text-xl font-arabic text-white mb-1">{candidate.plaintext}</div>
-                                    <div className="text-sm text-slate-400 group-hover:text-indigo-200">{candidate.translation || formatGloss(lemmaOf(candidate)?.translation)}</div>
+                                    <div className="text-[22px] font-arabic text-ink mb-1">{candidate.plaintext}</div>
+                                    <div className="text-sm text-muted group-hover:text-body">{candidate.translation || formatGloss(lemmaOf(candidate)?.translation)}</div>
                                 </div>
                                 <div className="text-right">
-                                    <div className="text-xs text-slate-500 mb-1">Lemma</div>
-                                    <div className="text-sm font-arabic text-indigo-400">{lemmaOf(candidate)?.plaintext}</div>
+                                    <div className="eyebrow mb-1">Lemma</div>
+                                    <div className="text-lg font-arabic text-ink">{lemmaOf(candidate)?.plaintext}</div>
                                 </div>
                             </button>
                         ))}
                     </div>
-                    <div className="mt-4 pt-4 border-t border-slate-800">
-                         <button 
+                    <div className="mt-4 pt-4 border-t border-line">
+                         <button
                             onClick={() => {
                                 setAmbiguityModal(null);
                                 setIsEditingWord(true);
                                 setEditingWord(ambiguityModal.tokenText);
                                 setEditingWordId(null);
                             }}
-                            className="w-full py-3 px-4 rounded-lg border border-dashed border-slate-600 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-sm font-medium flex items-center justify-center gap-2"
+                            className="btn w-full border border-dashed border-line text-muted hover:text-ink hover:border-ink"
                         >
                             <CopyPlus className="w-4 h-4" />
                             None of these? Create new word
@@ -730,84 +732,78 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
 
   // Word Editor
   const WordEditor = () => (
-    <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 shadow-2xl relative overflow-hidden group">
-       <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
+    <div className="panel p-5 sm:p-7 relative anim-fade">
        <div className="relative z-10 flex flex-col gap-6">
-          <div className="flex justify-between items-center border-b border-slate-800 pb-4">
-             <h2 className="text-slate-400 text-sm font-medium uppercase tracking-wider">
+          <div className="flex justify-between items-center border-b border-line pb-4">
+             <h2 className="text-ink text-[22px] font-semibold tracking-tight">
                {editingWordId ? "Editing Existing Word" : "Adding New Word"}
              </h2>
-             <button onClick={() => setIsEditingWord(false)} className="text-slate-500 hover:text-white transition-colors">
+             <button onClick={() => setIsEditingWord(false)} aria-label="Close" className="icon-btn">
                <X className="w-5 h-5" />
              </button>
           </div>
 
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-slate-500 font-bold mb-1 block">WORD (ARABIC)</label>
-                <input 
-                  value={editingWord} 
+                <label className="field-label">WORD (ARABIC)</label>
+                <input
+                  value={editingWord}
                   onChange={(e) => setEditingWord(e.target.value)}
-                  className="w-full bg-slate-950/50 border border-slate-700 rounded-lg p-3 text-right font-arabic text-xl text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                  className="field text-right font-arabic text-[22px]"
                 />
               </div>
               <div>
-                <label className="text-xs text-slate-500 font-bold mb-1 block">LEMMA (ARABIC)</label>
-                <input 
-                  value={editingLemma} 
+                <label className="field-label">LEMMA (ARABIC)</label>
+                <input
+                  value={editingLemma}
                   onChange={(e) => setEditingLemma(e.target.value)}
                   placeholder="Enter Lemma..."
-                  className="w-full bg-slate-950/50 border border-slate-700 rounded-lg p-3 text-right font-arabic text-xl text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder:text-slate-700"
+                  className="field text-right font-arabic text-[22px]"
                 />
               </div>
             </div>
 
             <div className="flex justify-center">
-              <button 
+              <button
                 onClick={handleTranslateWordEditor}
                 disabled={isTranslatingWord}
-                className="group flex items-center gap-2 bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white px-6 py-2 rounded-full text-sm font-medium transition-all border border-slate-700 hover:border-indigo-500 shadow-sm"
+                className="btn-line group"
               >
                 {isTranslatingWord ? <Loader className="w-4 h-4 animate-spin" /> : <ArrowDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />}
                 {isTranslatingWord ? "Translating..." : "Translate"}
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-slate-500 font-bold mb-1 block">TRANSLATION</label>
-                <input 
-                  value={editingWordTrans} 
+                <label className="field-label">TRANSLATION</label>
+                <input
+                  value={editingWordTrans}
                   onChange={(e) => setEditingWordTrans(e.target.value)}
                   placeholder="Word translation..."
-                  className="w-full bg-slate-950/30 border border-slate-800 text-slate-300 text-lg rounded-lg p-3 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-colors placeholder:text-slate-600"
+                  className="field text-[18px]"
                 />
               </div>
               <div>
-                <label className="text-xs text-slate-500 font-bold mb-1 block">LEMMA TRANSLATION</label>
-                <input 
-                  value={editingLemmaTrans} 
+                <label className="field-label">LEMMA TRANSLATION</label>
+                <input
+                  value={editingLemmaTrans}
                   onChange={(e) => setEditingLemmaTrans(e.target.value)}
                   placeholder="Lemma translation..."
-                  className="w-full bg-slate-950/30 border border-slate-800 text-slate-300 text-lg rounded-lg p-3 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-colors placeholder:text-slate-600"
+                  className="field text-[18px]"
                 />
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-4 border-t border-slate-800/50 mt-2">
+          <div className="flex items-center justify-between pt-4 border-t border-line mt-2">
             {/* Delete Button with Safety Catch */}
             {editingWordId && (
-              <button 
+              <button
                 onClick={handleDeleteWordClick}
                 onMouseLeave={() => setDeleteConfirmWord(false)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all border
-                    ${deleteConfirmWord
-                      ? 'bg-rose-600 border-rose-500 text-white hover:bg-rose-500 shadow-lg shadow-rose-500/20'
-                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-rose-900/30 hover:text-rose-400'
-                    }
-                `}
+                className={`btn ${deleteConfirmWord ? 'bg-danger text-paper' : 'border border-line text-body hover:text-danger hover:border-danger'}`}
               >
                 <Trash2 className="w-4 h-4" />
                 {deleteConfirmWord ? "Are you sure?" : "Delete"}
@@ -815,16 +811,16 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
             )}
 
             <div className="flex gap-2 ml-auto">
-              <button 
+              <button
                 onClick={() => setIsEditingWord(false)}
-                className="px-4 py-2 text-slate-400 hover:text-white transition-colors text-sm font-medium"
+                className="btn-ghost"
               >
                 Cancel
               </button>
-              <button 
+              <button
                 onClick={handleConfirmWordEditor}
                 disabled={isProcessingWords}
-                className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-lg shadow-indigo-500/20 active:scale-95"
+                className="btn-primary"
               >
                 {isProcessingWords ? <Loader className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                 {isProcessingWords ? "Saving..." : "Save"}
@@ -838,16 +834,16 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
   const SentenceEditor = () => {
     if (loading && sentences.length === 0) {
        return (
-        <div className="flex flex-col items-center justify-center h-64 text-indigo-400 border-2 border-dashed border-indigo-900 rounded-xl bg-slate-900/30">
-          <Loader className="w-8 h-8 mb-4 animate-spin" />
-          <p className="text-lg">Loading data...</p>
+        <div className="flex flex-col items-center justify-center h-64 text-muted border border-dashed border-line rounded-lg">
+          <Loader className="w-6 h-6 mb-4 animate-spin" />
+          <p className="eyebrow">Loading your library</p>
         </div>
       );
     }
 
     if (error) {
        return (
-        <div className="flex flex-col items-center justify-center h-64 text-rose-400 border-2 border-dashed border-rose-900 rounded-xl bg-slate-900/30">
+        <div role="alert" className="flex flex-col items-center justify-center h-64 text-danger border border-dashed border-danger/40 rounded-lg">
           <AlertCircle className="w-8 h-8 mb-4" />
           <p className="text-lg font-medium">{error}</p>
         </div>
@@ -861,34 +857,35 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
     const creating = !selectedSentence;
 
     return (
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 shadow-2xl relative overflow-hidden group">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
+      <div className="panel p-5 sm:p-7 relative">
 
-        <div className="relative z-10 flex flex-col gap-4">
+        <div className="sentence-editor-content relative z-10 gap-4">
           <div className="flex justify-between items-center">
-             <h2 className="text-slate-400 text-sm font-medium uppercase tracking-wider">
+             <h2 className="text-ink text-[22px] font-semibold tracking-tight">
                {creating ? "New flashcard" : isEditingSentence ? "Editing Sentence Text" : `Editing Sentence #${selectedSentence.sentence_id}`}
              </h2>
              {!creating && (
-               <button onClick={closeSentence} title="New flashcard" aria-label="Close" className="p-1.5 -mr-1.5 rounded-md text-slate-500 hover:text-white hover:bg-slate-800 transition-colors">
+               <button onClick={closeSentence} title="New flashcard" aria-label="Close" className="icon-btn -mr-2">
                  <X className="w-5 h-5" />
                </button>
              )}
           </div>
 
-          <div className="bg-slate-950/50 rounded-lg p-8 min-h-[160px] flex items-center justify-center border border-slate-800 shadow-inner" dir="rtl">
+          <div><label htmlFor="library-arabic" className="field-label">Arabic text</label>
+          <div className="bg-paper rounded-md p-5 min-h-[112px] flex items-center justify-center border border-line focus-within:border-ink transition-colors" dir="rtl">
             {isEditingSentence || creating ? (
                 /* EDIT / CREATE MODE: TEXTAREA */
                 <textarea
+                    id="library-arabic"
                     value={editingSentenceText}
                     onChange={(e) => setEditingSentenceText(e.target.value)}
-                    className="w-full bg-transparent text-4xl leading-relaxed font-arabic text-slate-100 text-center outline-none border-none resize-none focus:ring-0"
+                    className="w-full h-24 bg-transparent text-[28px] leading-[1.8] font-arabic text-ink text-center outline-none border-none resize-none focus:ring-0 focus-visible:outline-none"
                     placeholder="اكتب جملة…"
                     autoFocus={!creating}
                 />
             ) : (
                 /* VIEW MODE: INTERACTIVE TOKENS */
-                <div className="flex flex-wrap gap-3 text-4xl leading-relaxed font-arabic text-slate-100">
+                <div className="flex flex-wrap gap-2 text-[28px] leading-[1.8] font-arabic text-ink">
                 {sentenceTokens.map((token, idx) => {
                     const isFound = !!token.wordData;
 										const isAmbiguous = token.status === 'ambiguous';
@@ -896,27 +893,27 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
 										const isTarget = pendingTarget != null && token.wordData?.lemma_id === pendingTarget;
 
 										return (
-                    <Tooltip 
-                        key={idx} 
+                    <Tooltip
+                        key={idx}
                         content={
-                        <div className="text-center min-w-[80px]">
+                        <div className="text-center min-w-20">
 														{isAmbiguous ? (
-														<div className="text-amber-400 font-medium flex items-center justify-center gap-1">
+														<div className="text-signal font-medium flex items-center justify-center gap-1">
 																<HelpCircle className="w-3 h-3" />
 																Ambiguous
 														</div>
                             ) : isFound ? (
                             <>
-																<div className="flex items-center justify-center gap-1 text-slate-400 text-[10px] uppercase tracking-wider mb-1">
-                                    {isLinked && <LinkIcon className="w-3 h-3 text-indigo-400" />}
+																<div className="flex items-center justify-center gap-1 eyebrow text-[12px] mb-1">
+                                    {isLinked && <LinkIcon className="w-3 h-3 text-muted" />}
                                     {token.status === 'inferred' && "Inferred"}
-                                    {token.status === 'exact' && ""} 
+                                    {token.status === 'exact' && ""}
                                 </div> {/*Div added for inferred/exact label*/}
-                                <div className="font-bold text-indigo-300 mb-1">{lemmaOf(token.wordData)?.plaintext || "No Lemma"}</div>
+                                <div className="font-arabic text-lg text-ink mb-1">{lemmaOf(token.wordData)?.plaintext || "No Lemma"}</div>
                                 <Gloss text={lemmaOf(token.wordData)?.translation} />
                             </>
                             ) : (
-                            <div className="text-rose-400 font-medium flex items-center justify-center gap-1">
+                            <div className="text-signal font-medium flex items-center justify-center gap-1">
                                 <AlertCircle className="w-3 h-3" />
                                 Not found
                             </div>
@@ -925,18 +922,20 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                         }
                     >
                         <span
+                        role="button" tabIndex={0}
                         onClick={() => handleWordClick(token)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); handleWordClick(token); } }}
                         onMouseEnter={() => isFound && token.wordData && setHighlightedWordId(token.wordData.word_id)}
                         onMouseLeave={() => setHighlightedWordId(null)}
                         className={
 													`
-                            px-2 py-1 rounded-md transition-all duration-200 relative
-                            ${isFound 
-                            ? `cursor-pointer hover:bg-indigo-500/20 hover:text-indigo-300 hover:scale-105 hover:-translate-y-1 ${highlightedWordId === token.wordData?.word_id ? 'bg-indigo-500/20 text-indigo-300 ring-1 ring-indigo-500/50' : isTarget ? 'text-amber-300' : ''}`
-                            : 'cursor-pointer text-rose-300/80 hover:bg-rose-500/10 hover:text-rose-400 decoration-rose-500/30'
+                            inline-block min-w-11 text-center px-2 py-1 rounded transition-colors duration-200 relative border-b-2
+                            ${isFound
+                            ? `cursor-pointer hover:bg-raised ${highlightedWordId === token.wordData?.word_id ? 'bg-raised border-ink' : isTarget ? 'text-signal border-signal' : 'border-line'}`
+                            : 'cursor-pointer text-signal border-dashed border-signal hover:bg-signal/10'
                             }
                         	`
-													
+
 												}
                         >
                         {token.text}
@@ -947,12 +946,16 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                 </div>
             )}
           </div>
-          
-          <div className="flex justify-center -my-2 z-20">
-            <button 
+
+          {!isEditingSentence && !creating && <div className="state-legend mt-3">
+            {sentenceTokens.some(t => !t.wordData) && <span><i className="legend-swatch border-b-2 border-dashed border-signal" aria-hidden="true" />Dashed: word needs review</span>}
+          </div>}
+          </div>
+          <div className="flex justify-start">
+            <button
               onClick={handleTranslateSentence}
               disabled={isTranslating}
-              className="group flex items-center gap-2 bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white px-6 py-2 rounded-full text-sm font-medium transition-all border border-slate-700 hover:border-indigo-500 shadow-sm"
+              className="btn-line group"
             >
               {isTranslating ? <Loader className="w-4 h-4 animate-spin" /> : <ArrowDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />}
               {isTranslating ? "Translating..." : "Translate"}
@@ -960,21 +963,22 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
           </div>
 
           <div className="w-full">
-            <textarea
+            <label htmlFor="library-translation" className="field-label">English translation</label>
+            <textarea id="library-translation"
               value={translationInput}
               onChange={(e) => setTranslationInput(e.target.value)}
-              className="w-full h-[80px] bg-slate-950/30 border border-slate-800 text-slate-300 text-lg rounded-lg p-4 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-colors resize-none placeholder:text-slate-600"
+              className="field h-32 text-[18px] leading-relaxed resize-none"
               placeholder="Enter translation here..."
             />
           </div>
-          
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-800/50 mt-2">
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-5 border-t border-line mt-2">
             {creating ? (
                 /* CREATE MODE FOOTER */
                 <button
                     onClick={handleCreateSentence}
                     disabled={!editingSentenceText.trim()}
-                    className="ml-auto flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2 rounded-lg text-sm font-semibold shadow-lg shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-40 disabled:hover:bg-indigo-600"
+                    className="btn-primary ml-auto px-5"
                 >
                     <BookPlus className="w-4 h-4" />
                     Create flashcard
@@ -982,23 +986,23 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
             ) : isEditingSentence ? (
                 /* EDIT MODE FOOTER */
                 <>
-                    <button 
+                    <button
                         onClick={() => setIsEditingSentence(false)}
-                        className="px-4 py-2 text-slate-400 hover:text-white transition-colors text-sm font-medium"
+                        className="btn-ghost"
                     >
                         Cancel
                     </button>
                     <div className="flex gap-2">
-                        <button 
+                        <button
                             onClick={handleCreateSentence}
-                            className="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg shadow-purple-500/20 transition-all active:scale-95"
+                            className="btn-line"
                         >
                             <CopyPlus className="w-4 h-4" />
                             Save New
                         </button>
-                        <button 
+                        <button
                             onClick={handleUpdateSentence}
-                            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg shadow-emerald-500/20 transition-all active:scale-95"
+                            className="btn-primary"
                         >
                             <CheckCircle2 className="w-4 h-4" />
                             Confirm & Save
@@ -1009,15 +1013,10 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                 /* VIEW MODE FOOTER */
                 <>
                     {/* Delete Button with Safety Catch */}
-                    <button 
+                    <button
                         onClick={handleDeleteSentenceClick}
                         onMouseLeave={() => setDeleteConfirmSentence(false)}
-                        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all border
-                            ${deleteConfirmSentence
-                                ? 'bg-rose-600 border-rose-500 text-white hover:bg-rose-500 shadow-lg shadow-rose-500/20'
-                                : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-rose-900/30 hover:text-rose-400'
-                            }
-                        `}
+                        className={`btn ${deleteConfirmSentence ? 'bg-danger text-paper' : 'border border-line text-body hover:text-danger hover:border-danger'}`}
                     >
                         <Trash2 className="w-4 h-4" />
                         {deleteConfirmSentence ? "Are you sure?" : "Delete"}
@@ -1026,20 +1025,20 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                     {/* Target word: ← → (or these arrows) pick one; Save or Enter keeps it */}
                     {targetOptions.length > 0 && (() => {
                       const cur = targetOptions.find(o => o.id === pendingTarget);
-                      const arrow = "p-1.5 rounded-md text-slate-500 hover:text-white hover:bg-slate-800 transition-colors";
+                      const arrow = "icon-btn";
                       return (
                         <div className="flex flex-col items-center gap-1">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Target word</span>
-                        <div className="flex items-center gap-1 bg-slate-950/50 border border-slate-800 rounded-lg p-1" title="Target word">
+                        <span className="eyebrow text-[12px]">Target word</span>
+                        <div className="flex items-center gap-1 border border-line rounded-md p-0.5" title="Target word">
                           <button onClick={() => cycleTarget(1)} aria-label="Next word" className={arrow}><ChevronLeft className="w-4 h-4" /></button>
-                          <div className="min-w-[160px] max-w-[240px] px-2 text-center leading-tight">
+                          <div className="min-w-[160px] max-w-[240px] px-2 text-center leading-[1.1]">
                             {cur ? <>
                               <div className="flex items-baseline justify-center gap-2">
-                                <span className="font-arabic text-xl text-amber-300" dir="rtl">{cur.text}</span>
-                                {cur.id < 1000000 && <span className="font-mono text-xs text-slate-500">#{cur.id}</span>}
+                                <span className="font-arabic text-[22px] text-signal" dir="rtl">{cur.text}</span>
+                                {cur.id < 1000000 && <span className="tabular-nums text-xs text-muted">#{cur.id}</span>}
                               </div>
-                              <div className="text-xs text-slate-400 truncate">{formatGloss(cur.lemma?.translation).split('; ')[0]}</div>
-                            </> : <span className="text-sm text-slate-500">No target word</span>}
+                              <div className="text-xs text-muted truncate">{formatGloss(cur.lemma?.translation).split('; ')[0]}</div>
+                            </> : <span className="text-sm text-muted">No target word</span>}
                           </div>
                           <button onClick={() => cycleTarget(-1)} aria-label="Previous word" className={arrow}><ChevronRight className="w-4 h-4" /></button>
                         </div>
@@ -1048,32 +1047,26 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                     })()}
 
                     <div className="flex gap-2">
-                        <button 
+                        <button
                             onClick={handleAddWordsClick}
                             disabled={!hasMissingWords || isProcessingWords}
-                            className={`
-                            flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors border
-                            ${hasMissingWords && !isProcessingWords
-                                ? 'bg-slate-800 hover:bg-slate-700 text-indigo-300 border-slate-700 cursor-pointer shadow-lg shadow-indigo-500/10' 
-                                : 'bg-slate-900 text-slate-600 border-slate-800 cursor-not-allowed opacity-50'
-                            }
-                            `}
+className="btn-line"
                         >
                             {isProcessingWords ? <Loader className="w-4 h-4 animate-spin" /> : <Languages className="w-4 h-4" />}
                             Analyze
                         </button>
 
-                        <button 
+                        <button
                             onClick={handleEditSentenceClick}
-                            className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg text-sm font-medium transition-colors border border-slate-700"
+                            className="btn-line"
                         >
                             <Edit3 className="w-4 h-4" />
                             Edit
                         </button>
-                        
-                        <button 
+
+                        <button
                             onClick={handleUpdateSentence} // SAVE NOW OVERWRITES IN VIEW MODE
-                            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-lg shadow-indigo-500/20 active:scale-95"
+                            className="btn-primary"
                         >
                             <Save className="w-4 h-4" />
                             Save
@@ -1088,64 +1081,63 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
   };
 
   const StagingArea = () => (
-    <div className="flex flex-col h-full bg-slate-900/50">
-      <div className="p-6 border-b border-slate-800 flex justify-between items-center bg-slate-900 sticky top-0 z-20">
+    <div className="flex flex-col h-full">
+      <div className="p-6 border-b border-line flex flex-wrap gap-4 justify-between items-center bg-surface sticky top-0 z-20">
         <div>
-          <h3 className="text-lg font-medium text-white">Review New Words</h3>
-          <p className="text-slate-400 text-sm">Uncheck any incorrect suggestions before saving.</p>
+          <h3 className="text-[22px] font-semibold tracking-tight text-ink">Review new words</h3>
+          <p className="text-muted text-sm">Uncheck any incorrect suggestions before saving.</p>
         </div>
         <div className="flex gap-3">
-          <button 
+          <button
             onClick={() => setIsStaging(false)}
-            className="px-4 py-2 text-slate-400 hover:text-white transition-colors text-sm font-medium"
+            className="btn-ghost"
           >
             Cancel
           </button>
-          <button 
+          <button
             onClick={handleConfirmAddWords}
             disabled={isProcessingWords}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-2 rounded-lg text-sm font-medium shadow-lg shadow-emerald-500/20 transition-all active:scale-95 disabled:opacity-50"
+            className="btn-primary px-5"
           >
             {isProcessingWords ? <Loader className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
             Confirm & Save
           </button>
         </div>
       </div>
-      
+
       <div className="p-6 overflow-auto custom-scrollbar flex-1">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {stagedWords.map((item, idx) => (
-            <div 
+            <div
               key={idx}
               className={`
-                relative p-4 rounded-xl border transition-all duration-200 cursor-pointer group
-                ${item.checked 
-                  ? 'bg-slate-800 border-indigo-500/50 shadow-lg shadow-indigo-500/10' 
-                  : 'bg-slate-900/50 border-slate-800 opacity-60 hover:opacity-80'
-                }
+                relative p-4 rounded-md border transition-colors duration-200 cursor-pointer group bg-paper
+                ${item.checked ? 'border-ink' : 'border-dashed border-line hover:border-muted'}
               `}
+              role="checkbox" aria-checked={item.checked} tabIndex={0}
               onClick={() => handleToggleStagedWord(idx)}
+              onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); handleToggleStagedWord(idx); } }}
             >
               <div className={`
-                absolute top-3 right-3 w-6 h-6 rounded-full flex items-center justify-center transition-colors
-                ${item.checked ? 'bg-indigo-500 text-white' : 'bg-slate-700 text-slate-400'}
+                absolute top-3 right-3 w-6 h-6 rounded flex items-center justify-center transition-colors
+                ${item.checked ? 'bg-slab text-on-slab' : 'border border-muted text-transparent'}
               `}>
                 <Check className="w-4 h-4" />
               </div>
 
               <div className="space-y-4 pr-8">
                 <div>
-                  <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">New Word</div>
-                  <div className="text-2xl font-arabic text-slate-200 mb-1" dir="rtl">{item.plaintext}</div>
-                  <div className="text-sm text-indigo-300 font-medium">{item.translation}</div>
+                  <div className="eyebrow mb-1">New word</div>
+                  <div className="text-[28px] font-arabic text-ink mb-1" dir="rtl">{item.plaintext}</div>
+                  <div className="text-sm text-body font-medium">{item.translation}</div>
                 </div>
-                
-                <div className="h-px bg-slate-700/50 w-full" />
+
+                <div className="h-px bg-line w-full" />
 
                 <div>
-                  <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Lemma</div>
-                  <div className="text-xl font-arabic text-slate-300 mb-1" dir="rtl">{item.lemma_plaintext}</div>
-                  <div className="text-sm text-slate-400">{item.lemma_translation}</div>
+                  <div className="eyebrow mb-1">Lemma</div>
+                  <div className="text-[22px] font-arabic text-body mb-1" dir="rtl">{item.lemma_plaintext}</div>
+                  <div className="text-sm text-muted">{item.lemma_translation}</div>
                 </div>
               </div>
             </div>
@@ -1157,22 +1149,32 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
 
   // Render return for LibraryView
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
+    <div className="lg:h-dvh lg:flex lg:flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full">
+      <PageHeader title="Library" tagline="Your own sentences, as cards." onGuide={guide.show} />
+      <Guide id="library" {...guide} />
       {AmbiguityModal()}
 
-      {/* Editor Section */}
-      <section ref={editorRef} className="scroll-mt-4">
+      {/* the workspace: the collection fills the left, the open card's editor holds the right (first on a phone) */}
+      <div className="lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_520px]">
+      <section ref={editorRef} className="lg:order-2 lg:min-h-0 lg:overflow-y-auto custom-scrollbar scroll-mt-24">
         {SentenceEditor()}
       </section>
 
-      {/* Tables Section */}
-      <section className="bg-slate-900 border border-slate-800 rounded-xl shadow-xl overflow-hidden flex flex-col h-[600px] relative transition-all">
+      <section className="library-collection panel lg:order-1 overflow-hidden flex flex-col h-[620px] lg:h-auto lg:min-h-0 relative">
         {isStaging ? (
           StagingArea()
         ) : (
           <>
-            {/* Tabs */}
-            <div className="flex border-b border-slate-800 bg-slate-900/50 backdrop-blur-sm">
+            {/* The collection's header: its name and count, the Sentences/Words switch and the search, in one row */}
+            <div className="px-5 pt-5 pb-4 border-b border-line flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div className="mr-auto">
+              <h2 className="t-h3">Your collection</h2>
+              {!loading && (() => {
+                const [shown, total, noun] = activeTab === 'sentences' ? [visibleSentences.length, sentences.length, 'card'] : [visibleWords.length, targetWords.length, 'word'];
+                return <p className="mt-1 text-[14px] text-muted"><b className="font-medium text-ink tabular-nums">{shown.toLocaleString('en-US')}</b>{q && ` of ${total.toLocaleString('en-US')}`} {total === 1 && !q ? noun : noun + 's'}</p>;
+              })()}
+            </div>
+            <div className="nav-track">
               {[
                 { id: 'sentences', label: 'Sentences', icon: Type },
                 { id: 'words', label: 'Words', icon: BookOpen },
@@ -1181,60 +1183,46 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   disabled={loading}
-                  className={`
-                    flex-1 py-4 px-2 sm:px-6 text-sm font-medium flex items-center justify-center gap-2 transition-all relative
-                    ${activeTab === tab.id ? 'text-indigo-400 bg-indigo-500/5' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'}
-                    ${loading ? 'opacity-50 cursor-not-allowed' : ''}
-                  `}
+                  aria-current={activeTab === tab.id ? 'page' : undefined}
+                  className={`nav-tab ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <tab.icon className="w-4 h-4" />
                   {tab.label}
-                  {activeTab === tab.id && (
-                    <div className="absolute bottom-0 left-0 w-full h-0.5 bg-indigo-500 shadow-[0_-2px_8px_rgba(99,102,241,0.5)]"></div>
-                  )}
                 </button>
               ))}
             </div>
 
-            {!loading && (() => {
-              const [shown, total, noun] = activeTab === 'sentences' ? [visibleSentences.length, sentences.length, 'flashcard'] : [visibleWords.length, targetWords.length, 'word'];
-              return (
-                <div className="px-4 py-2.5 text-sm text-slate-400 border-b border-slate-800 flex items-center gap-4">
-                  <span className="whitespace-nowrap">
-                    <b className="text-slate-200 tabular-nums">{shown.toLocaleString('en-US')}</b>{q && ` of ${total.toLocaleString('en-US')}`} {total === 1 && !q ? noun : noun + 's'}
-                  </span>
-                  <div className="relative ml-auto w-full max-w-xs">
-                    <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search"
-                           onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}
-                           className="w-full bg-slate-900 border border-slate-700 rounded-lg py-1.5 pl-9 pr-3 text-sm font-normal text-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 placeholder:text-slate-600" />
-                  </div>
-                </div>
-              );
-            })()}
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your cards" aria-label="Search your cards"
+                     onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}
+                     className="field py-2 pl-9 text-sm bg-surface border-transparent focus:bg-paper" />
+            </div>
+            </div>
 
             {/* Table Content */}
-            <div className="flex-1 overflow-auto custom-scrollbar bg-slate-900/50">
+            <div className="flex-1 overflow-auto custom-scrollbar">
               {loading && (
-                <div className="flex justify-center items-center h-full text-indigo-400 p-8">
-                  <Loader className="w-6 h-6 mr-2 animate-spin" />
+                <div className="flex justify-center items-center h-full text-muted p-8">
+                  <Loader className="w-5 h-5 mr-2 animate-spin" />
                   <p>Loading tables...</p>
                 </div>
               )}
-              
+
               {!loading && (
                 <>
                   {/* Sentences Table */}
                   {activeTab === 'sentences' && (
                     <table className="w-full text-left border-collapse">
-                      <thead className="bg-slate-950/80 sticky top-0 z-10 backdrop-blur-md">
+                      <thead className="bg-surface sticky top-0 z-10">
                         <tr>
                           {['ID', 'Plaintext', 'Translation', 'Length', 'Analyzed'].map(h => (
-                            <th key={h} className="p-4 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-800">{h}</th>
+                            <th key={h} className="px-4 py-3 text-[13px] font-medium text-muted border-b border-line">{h}</th>
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/50">
+                      <tbody className="divide-y divide-line/50">
+                        {visibleSentences.length === 0 && <tr><td colSpan={5} className="p-6 text-sm text-muted">No matching sentences. Create a flashcard above or adjust your search.</td></tr>}
                         {visibleSentences.map(s => (
                           <TableRow
                             key={s.sentence_id}
@@ -1243,15 +1231,15 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                             onClick={() => handleSentenceSelect(s)}
                             data={s}
                             columns={[
-                              { key: 'sentence_id', render: d => <span className="font-mono text-slate-500">#{d.sentence_id}</span> },
+                              { key: 'sentence_id', render: d => <span className="tabular-nums text-muted">#{d.sentence_id}</span> },
                               { key: 'plaintext', isArabic: true, render: d => d.plaintext.split(' ').map((t, i) => (
-                                  <React.Fragment key={i}>{i > 0 && ' '}{targetTokens[d.sentence_id]?.has(i) ? <span className="text-amber-300">{t}</span> : t}</React.Fragment>)) },
+                                  <React.Fragment key={i}>{i > 0 && ' '}{targetTokens[d.sentence_id]?.has(i) ? <span className="text-signal">{t}</span> : t}</React.Fragment>)) },
                               { key: 'translation' },
-                              { key: 'length', render: d => <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-400">{d.length} words</span> },
+                              { key: 'length', render: d => <span className="tabular-nums text-xs text-muted">{d.length} words</span> },
                               { key: 'complete', render: d => (
                                 <div className="flex items-center gap-2">
-                                   {d.complete ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <XCircle className="w-4 h-4 text-slate-600" />}
-                                  <span className={d.complete ? "text-emerald-500" : "text-slate-600"}>{d.complete ? "Yes" : "No"}</span>
+                                   {d.complete ? <CheckCircle2 className="w-4 h-4 text-ink" /> : <XCircle className="w-4 h-4 text-muted" />}
+                                  <span className={d.complete ? "text-ink" : "text-muted"}>{d.complete ? "Yes" : "No"}</span>
                                 </div>
                               )}
                             ]}
@@ -1264,31 +1252,32 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                   {/* Words Table */}
                   {activeTab === 'words' && (
                     <table className="w-full text-left border-collapse">
-                      <thead className="bg-slate-950/80 sticky top-0 z-10 backdrop-blur-md">
+                      <thead className="bg-surface sticky top-0 z-10">
                         <tr>
                           {['Rank', 'Lemma', 'Word', 'Translation', 'Flashcards', 'Known'].map(h => (
-                            <th key={h} className="p-4 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-800">{h}</th>
+                            <th key={h} className="px-4 py-3 text-[13px] font-medium text-muted border-b border-line">{h}</th>
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/50">
+                      <tbody className="divide-y divide-line/50">
+                        {visibleWords.length === 0 && <tr><td colSpan={6} className="p-6 text-sm text-muted">No matching words. Create a flashcard above or adjust your search.</td></tr>}
                         {visibleWords.map(t => { const w = t.word, n = t.sentenceIds.length; return (
                           <tr
                             key={w.word_id}
                             ref={el => wordRefs.current[w.word_id] = el}
                             onClick={() => handleWordRowClick(t)}
                             className={`
-                              border-b border-slate-800/50 transition-colors duration-200 cursor-pointer
-                              ${selectedWordId === w.word_id ? 'bg-indigo-500/10 hover:bg-indigo-500/20' : highlightedWordId === w.word_id ? 'bg-indigo-500/20' : 'hover:bg-slate-800/50'}
+                              border-b border-line/50 transition-colors duration-200 cursor-pointer
+                              ${selectedWordId === w.word_id ? 'bg-surface shadow-[inset_3px_0_0_rgb(var(--signal))]' : highlightedWordId === w.word_id ? 'bg-raised' : 'hover:bg-surface'}
                             `}
                           >
-                            <td className="p-4 text-sm font-mono text-slate-500">{w.lemma_id < 1000000 && `#${w.lemma_id}`}</td>
-                            <td className="p-4 text-lg font-arabic text-indigo-400" dir="rtl">{lemmaOf(w)?.plaintext}</td>
+                            <td className="p-4 text-sm tabular-nums text-muted">{w.lemma_id < 1000000 && `#${w.lemma_id}`}</td>
+                            <td className="px-4 py-3 text-[22px] font-arabic text-ink" dir="rtl">{lemmaOf(w)?.plaintext}</td>
                             <td className="p-4 text-lg font-arabic" dir="rtl">
-                              <button onClick={(e) => { e.stopPropagation(); onOpenWord?.(w.lemma_id); }} title="Show on Atlas" className="text-amber-300 hover:underline">{w.plaintext}</button>
+                              <button onClick={(e) => { e.stopPropagation(); onOpenWord?.(w.lemma_id); }} title="Show on Atlas" className="inline-flex items-center min-h-[44px] min-w-[44px] justify-center px-1 text-signal hover:underline underline-offset-4">{w.plaintext}</button>
                             </td>
-                            <td className="p-4 text-sm text-slate-300">{w.translation || formatGloss(lemmaOf(w)?.translation)}</td>
-                            <td className="p-4 text-sm"><span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-400">{n} {n === 1 ? 'flashcard' : 'flashcards'}</span></td>
+                            <td className="p-4 text-sm text-body">{w.translation || formatGloss(lemmaOf(w)?.translation)}</td>
+                            <td className="px-4 py-3 text-sm"><span className="tabular-nums text-xs text-muted">{n} {n === 1 ? 'flashcard' : 'flashcards'}</span></td>
                             <td className="p-4 text-sm"><KnownBadge known={lemmaOf(w)?.known} /></td>
                           </tr>
                         ); })}
@@ -1302,6 +1291,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
           </>
         )}
       </section>
+      </div>
     </div>
   );
 }
