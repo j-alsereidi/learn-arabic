@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LogIn, LogOut, Loader, MessageSquare, X } from 'lucide-react';
 import logo from './logo.png';
+import { useFocusTrap } from './ui';
 import { authError, currentUser, phoneCode, resetPassword, signInWithEmail, signInWithGoogle, signOut, unlinkPhone } from './auth';
 
 const GoogleLogo = () => (
@@ -19,7 +20,8 @@ export const SignInDialog = ({ onClose }) => {
   const [mode, setMode] = useState('signin'); // or 'signup'
   const [email, setEmail] = useState(''), [password, setPassword] = useState('');
   const [busy, setBusy] = useState(null), [error, setError] = useState(null), [notice, setNotice] = useState(null);
-  const emailRef = useRef(null);
+  const emailRef = useRef(null), box = useRef(null);
+  useFocusTrap(box);
   useEffect(() => {
     emailRef.current?.focus();
     const esc = (e) => e.key === 'Escape' && onClose();
@@ -42,7 +44,7 @@ export const SignInDialog = ({ onClose }) => {
 
   return (
     <div className="fixed inset-0 z-[70] bg-overlay/60 grid place-items-center overflow-y-auto p-4 anim-fade" role="dialog" aria-modal="true" aria-label={signup ? 'Create account' : 'Sign in'}>
-      <div className="relative w-full max-w-[420px] my-auto bg-paper border border-line rounded-lg shadow-pop p-6 sm:p-9 anim-rise">
+      <div ref={box} className="relative w-full max-w-[420px] my-auto bg-paper border border-line rounded-lg shadow-pop p-6 sm:p-9 anim-rise">
         <button onClick={onClose} aria-label="Close" className="icon-btn absolute top-3 right-3"><X className="w-5 h-5" /></button>
         <img src={logo} alt="" className="w-10 h-10 rounded-lg" />
         <p className="eyebrow mt-6">{signup ? 'New account' : 'Welcome back'}</p>
@@ -135,7 +137,8 @@ const SmsSetting = ({ user, onUser }) => {
 };
 
 // The account button and its settings panel. up: the panel opens above the button, else below (the masthead).
-export const AccountMenu = ({ user, onUser, up = true }) => {
+// side: the panel opens to the right of the button (the side rail)
+export const AccountMenu = ({ user, onUser, up = true, side = false }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -154,7 +157,7 @@ export const AccountMenu = ({ user, onUser, up = true }) => {
         <Avatar user={user} />
       </button>
       {open && (
-        <div className={`absolute z-50 w-72 pop overflow-hidden anim-rise ${up ? 'bottom-full mb-2 left-0' : 'top-full mt-2 right-0'}`}>
+        <div className={`absolute z-50 w-72 pop overflow-hidden anim-rise ${side ? 'left-full ml-3 bottom-0' : up ? 'bottom-full mb-2 left-0' : 'top-full mt-2 right-0'}`}>
           <div className="px-4 py-3 flex items-center gap-3">
             <Avatar user={user} size="w-10 h-10" />
             <div className="min-w-0">

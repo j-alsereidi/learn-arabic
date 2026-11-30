@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
 import { Eye, Check, X, Sparkles, CalendarDays, Layers, Flame, TriangleAlert, RotateCw, Loader, GraduationCap, Trash2, BookPlus, WandSparkles } from 'lucide-react';
-import { formatGloss } from './Gloss';
+import Gloss, { formatGloss } from './Gloss';
 import { PageHeader, Guide, useGuide } from './ui';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
@@ -313,7 +313,6 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
   const sliderNew = draftNew ?? s?.newPerDay;
   const future = useMemo(() => data ? Array.from(forecast(data.states)) : [], [data]);
   const stats = useMemo(() => data ? streaks(data.history) : null, [data]);
-  const [showAll, setShowAll] = useState(false);
 
   if (failed) return <p className="text-muted mt-20">Couldn't load your flashcards.</p>;
   if (!s) return <div className="flex justify-center py-32 text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>;
@@ -379,7 +378,7 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
 
   const learning = data.learning;
   return (
-    <div className="max-w-6xl mx-auto" style={{ overflowX: 'clip' }}>
+    <div className="lg:h-dvh lg:flex lg:flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full" style={{ overflowX: 'clip' }}>
       <style>{`
         .fc-tick { display: inline-block; animation: fc-tick .35s var(--ease); }
         @keyframes fc-tick { from { transform: translateY(-.45em); opacity: 0; } }
@@ -397,8 +396,11 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
         .fc-btn { min-width: 150px; min-height: 48px; }
       `}</style>
 
-      <PageHeader title="Flashcards" tagline="Whole sentences, on schedule." onGuide={guide.show} />
+      <PageHeader title="Flashcards" tagline={remaining && !s.practice ? 'Get to work!' : 'You’re done for today.'} onGuide={guide.show} />
       <Guide id="flashcards" {...guide} />
+      {/* the workspace: today's session in the middle, the schedule and the learning list in the right rail */}
+      <div className="lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
+      <div className="panel lg:min-h-0 lg:overflow-y-auto custom-scrollbar px-4 md:px-8 py-8">
       <header className="mb-8">
         <h2 className="t-h2 tabular-nums">
           {remaining ? <><Tick value={remaining} /> {plural(remaining, 'card')} {s.practice ? 'to review' : 'due today'}</> : s.done ? 'All done for today' : 'No flashcards to review'}
@@ -429,12 +431,11 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
       {cur && !diacReady && <div className="flex justify-center py-24 text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>}
       {cur && diacReady && (
         <section className="max-w-3xl mx-auto mb-14 select-none">
-          <div className="state-legend mb-3">{target && <span><i className="legend-swatch legend-target" aria-hidden="true" />Target word</span>}{s.flipped && <span><i className="legend-swatch bg-signal" aria-hidden="true" />Struck through: marked missed</span>}</div>
           <div className="h-0.5 bg-line mb-2 overflow-hidden">
             <div className="h-full bg-ink transition-all duration-300" style={{ width: `${100 * s.done / (s.done + remaining)}%` }} />
           </div>
           <div className="flex items-center justify-between mb-2 text-muted">
-            <span className="inline-flex items-center gap-2 tabular-nums text-[12px] uppercase tracking-wider" title="Flashcards for this word">
+            <span className="inline-flex items-center gap-2 tabular-nums text-[12px] tracking-wider" title="Flashcards for this word">
               {target && <button onClick={() => onOpenWord?.(card.target)} title="Show on Atlas" aria-label="Show on Atlas" className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] font-arabic text-[22px] normal-case tracking-normal text-signal leading-none mr-1 hover:underline underline-offset-4" dir="rtl">{target[2]}</button>}
               <Layers className="w-4 h-4" />{card.cards} {plural(card.cards, 'card')}
             </span>
@@ -464,8 +465,8 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
               </div>
             </div>
             {swipe && <>
-              <span className="absolute top-5 right-5 px-3 py-1 border-2 border-ink text-ink rounded tabular-nums font-medium tracking-widest rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--ok)' }}>KNEW IT</span>
-              <span className="absolute top-5 left-5 px-3 py-1 border-2 border-signal text-signal rounded tabular-nums font-medium tracking-widest -rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--miss)' }}>MISSED</span>
+              <span className="absolute top-5 right-5 px-3 py-1 border-2 border-ink text-ink rounded tabular-nums font-medium tracking-widest rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--ok)' }}>Knew it</span>
+              <span className="absolute top-5 left-5 px-3 py-1 border-2 border-signal text-signal rounded tabular-nums font-medium tracking-widest -rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--miss)' }}>Missed</span>
             </>}
           </div>
 
@@ -487,7 +488,9 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
         </section>
       )}
 
-      <div className="border-t border-line pt-8 mb-10">
+      </div>
+      <aside className="panel lg:min-h-0 lg:flex lg:flex-col lg:overflow-y-auto custom-scrollbar px-4 md:px-6 py-6">
+      <div className="mb-8 shrink-0">
         <div className="flex justify-between items-end gap-3 flex-wrap mb-5">
           <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight text-ink"><CalendarDays className="w-5 h-5 text-muted" />Reviews</h2>
           <label className="flex flex-wrap items-center gap-3 text-muted" title="New words per day">
@@ -499,13 +502,6 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
           </label>
         </div>
         <Heatmap past={{ ...data.history, [todayKey]: (data.history[todayKey] || 0) + doneSince }} future={heatFuture} />
-        <div className="state-legend mt-3" aria-label="Review calendar legend">
-          <span><i className="legend-swatch" style={{ background: 'var(--past-3)' }} aria-hidden="true" />Completed reviews</span>
-          <span><i className="legend-swatch" style={{ background: 'var(--future-3)' }} aria-hidden="true" />Forecast reviews</span>
-        </div>
-        <p className="mt-3 text-[14px] text-body tabular-nums">
-          Today: <b className="font-semibold text-ink">{Math.round(heatFuture[0])}</b> {plural(Math.round(heatFuture[0]), 'card')} · Next 7 days: <b className="font-semibold text-ink">≈ {Math.round(future.slice(1, 8).reduce((a, b) => a + b, 0))}</b> reviews
-        </p>
         <div className="grid grid-cols-3 mt-6 border-t border-line">
           {[[`${stats.current} ${plural(stats.current, 'day')}`, 'current streak', true], [`${stats.longest} ${plural(stats.longest, 'day')}`, 'longest streak'], [(stats.total + doneSince).toLocaleString('en-US'), 'total reviews']].map(([v, label, flame], i) => (
             <div key={label} className={`pt-4 pr-3 ${i ? 'pl-4 border-l border-line' : ''}`}>
@@ -516,44 +512,46 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
         </div>
       </div>
 
-      <label className="border-y border-line py-5 mb-10 flex items-center justify-between gap-4 cursor-pointer group">
-        <span><span className="flex items-center gap-2 text-[18px] font-medium text-ink"><WandSparkles className="w-4 h-4 text-muted" />Suggested flashcards</span><span className="block text-sm text-muted mt-0.5">Add cards for the next most common words to your new words each day.</span></span>
+      <label className="shrink-0 border-y border-line py-5 mb-8 flex items-center justify-between gap-4 cursor-pointer group">
+        <span><span className="flex items-center gap-2 text-[18px] font-medium text-ink"><WandSparkles className="w-4 h-4 text-muted" />Flashcard autopilot</span><span className="block text-sm text-muted mt-0.5">Just review cards, and ATLAS will automatically add the next most common words when you’re ready.</span></span>
         <input type="checkbox" checked={!!data.autoNew} onChange={(e) => setAutoNew(e.target.checked)} className="w-5 h-5 flex-none" />
       </label>
 
       {learning.length > 0 && (
-        <div>
-          <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight text-ink mb-4"><Layers className="w-5 h-5 text-muted" />Learning</h2>
-          <div className="overflow-x-auto">
+        <div className="lg:flex-1 lg:min-h-0 flex flex-col">
+          <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight text-ink mb-4"><Layers className="w-5 h-5 text-muted" />Learning <span className="text-[15px] font-normal text-muted tabular-nums">{learning.length}</span></h2>
+          <div className="max-h-[420px] lg:max-h-none lg:flex-1 lg:min-h-[200px] overflow-y-auto custom-scrollbar -mr-2 pr-2">
             <table className="w-full text-sm">
-              <thead><tr className="text-left text-[12px] font-medium uppercase tracking-[.08em] text-muted border-b border-ink">
-                <th className="py-2 px-3 font-semibold">Rank</th><th className="py-2 px-3 font-semibold">Word</th><th className="py-2 px-3 font-semibold">Meaning</th>
-                <th className="py-2 px-3 font-semibold">Learned</th><th className="py-2 px-3 font-semibold text-right">Due</th><th className="py-2 px-3 font-semibold text-right">Reviews</th><th />
+              <thead className="sticky top-0 z-10 bg-paper"><tr className="text-left text-[12px] font-medium text-muted shadow-[inset_0_-1px_0_rgb(var(--ink))]">
+                <th className="py-2 px-2 font-semibold">Rank</th><th className="py-2 px-2 font-semibold">Word</th>
+                <th className="py-2 px-2 font-semibold">Learned</th><th className="py-2 px-2 font-semibold text-right">Due</th><th className="py-2 px-2 font-semibold text-right">Reviews</th><th className="w-7" />
               </tr></thead>
               <tbody>
-                {learning.slice(0, showAll ? learning.length : 10).map(w => (
+                {learning.map(w => (
                   <tr key={w.lemma_id} onClick={() => onOpenWord?.(w.lemma_id)} title="Show on Atlas" tabIndex={0}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onOpenWord?.(w.lemma_id); } }}
                       className="border-b border-line cursor-pointer hover:bg-surface focus-visible:bg-surface transition-colors">
-                    <td className="py-2 px-3 tabular-nums text-xs text-muted">#{w.lemma_id}</td>
-                    <td className="py-2 px-3 font-arabic text-[22px]" dir="rtl">{w.plaintext}</td>
-                    <td className="py-2 px-3 text-muted">{firstSense(w.translation)}</td>
-                    <td className="py-2 px-3"><div className="w-[90px] h-1 bg-line overflow-hidden"><div className="h-full" style={{ width: `${w.L * 100}%`, background: w.L >= KNOWN_AT ? 'rgb(var(--ink))' : 'rgb(var(--signal))' }} /></div></td>
-                    <td className={`py-2 px-3 text-right tabular-nums text-[14px]  ${w.due <= 0 ? 'text-ink font-semibold' : 'text-body'}`}>{w.due <= 0 ? 'now' : 'in ' + days(w.due)}</td>
-                    <td className="py-2 px-3 text-right tabular-nums text-muted">{w.reps}</td>
-                    <td className="py-2 px-3">{w.lapses >= 4 && <span className="inline-flex items-center gap-1 text-xs text-muted" title={`Missed ${w.lapses} times`}><TriangleAlert className="w-4 h-4" />leech</span>}</td>
+                    <td className="py-2 px-2 tabular-nums text-xs text-muted">#{w.lemma_id}</td>
+                    {/* the meaning pops up on hover or focus, as in sentences */}
+                    <td className="py-2 px-2 relative group/w">
+                      <span className="font-arabic text-[22px] rounded px-1 group-hover/w:bg-raised" dir="rtl">{w.plaintext}</span>
+                      <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 -ml-2 z-20 hidden group-hover/w:block group-focus-within/w:block pop px-3 py-2 text-xs w-max max-w-[220px]">
+                        <Gloss text={w.translation} />
+                      </span>
+                    </td>
+                    <td className="py-2 px-2"><div className="w-14 h-1 bg-line overflow-hidden"><div className="h-full" style={{ width: `${w.L * 100}%`, background: w.L >= KNOWN_AT ? 'rgb(var(--ink))' : 'rgb(var(--signal))' }} /></div></td>
+                    <td className={`py-2 px-2 text-right whitespace-nowrap tabular-nums text-[14px]  ${w.due <= 0 ? 'text-ink font-semibold' : 'text-body'}`}>{w.due <= 0 ? 'now' : 'in ' + days(w.due)}</td>
+                    <td className="py-2 px-2 text-right tabular-nums text-muted">{w.reps}</td>
+                    <td className="py-2 pl-1">{w.lapses >= 4 && <span className="inline-flex text-muted" title={`Leech: missed ${w.lapses} times`} aria-label="Leech"><TriangleAlert className="w-4 h-4" /></span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {learning.length > 10 && (
-            <button onClick={() => setShowAll(v => !v)} className="btn-line mt-4">
-              {showAll ? 'Show fewer' : `Show all ${learning.length}`}
-            </button>
-          )}
         </div>
       )}
+      </aside>
+      </div>
     </div>
   );
 };

@@ -948,7 +948,6 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
           </div>
 
           {!isEditingSentence && !creating && <div className="state-legend mt-3">
-            {pendingTarget != null && <span><i className="legend-swatch legend-target" aria-hidden="true" />Target word</span>}
             {sentenceTokens.some(t => !t.wordData) && <span><i className="legend-swatch border-b-2 border-dashed border-signal" aria-hidden="true" />Dashed: word needs review</span>}
           </div>}
           </div>
@@ -1150,24 +1149,32 @@ className="btn-line"
 
   // Render return for LibraryView
   return (
-    <div className="space-y-6">
+    <div className="lg:h-dvh lg:flex lg:flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full">
       <PageHeader title="Library" tagline="Your own sentences, as cards." onGuide={guide.show} />
       <Guide id="library" {...guide} />
       {AmbiguityModal()}
 
-      {/* Editor Section */}
-      <section ref={editorRef} className="scroll-mt-24">
+      {/* the workspace: the collection fills the left, the open card's editor holds the right (first on a phone) */}
+      <div className="lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_520px]">
+      <section ref={editorRef} className="lg:order-2 lg:min-h-0 lg:overflow-y-auto custom-scrollbar scroll-mt-24">
         {SentenceEditor()}
       </section>
 
-      {/* Tables Section */}
-      <section className="library-collection panel overflow-hidden flex flex-col h-[620px] relative">
+      <section className="library-collection panel lg:order-1 overflow-hidden flex flex-col h-[620px] lg:h-auto lg:min-h-0 relative">
         {isStaging ? (
           StagingArea()
         ) : (
           <>
-            {/* Tabs */}
-            <div className="flex gap-1 px-2 border-b border-line">
+            {/* The collection's header: its name and count, the Sentences/Words switch and the search, in one row */}
+            <div className="px-5 pt-5 pb-4 border-b border-line flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div className="mr-auto">
+              <h2 className="t-h3">Your collection</h2>
+              {!loading && (() => {
+                const [shown, total, noun] = activeTab === 'sentences' ? [visibleSentences.length, sentences.length, 'card'] : [visibleWords.length, targetWords.length, 'word'];
+                return <p className="mt-1 text-[14px] text-muted"><b className="font-medium text-ink tabular-nums">{shown.toLocaleString('en-US')}</b>{q && ` of ${total.toLocaleString('en-US')}`} {total === 1 && !q ? noun : noun + 's'}</p>;
+              })()}
+            </div>
+            <div className="nav-track">
               {[
                 { id: 'sentences', label: 'Sentences', icon: Type },
                 { id: 'words', label: 'Words', icon: BookOpen },
@@ -1176,38 +1183,22 @@ className="btn-line"
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   disabled={loading}
-                  className={`
-                    py-4 px-3 sm:px-4 text-[16px] flex items-center gap-2 transition-colors relative
-                    ${activeTab === tab.id ? 'text-ink font-medium' : 'text-muted hover:text-ink'}
-                    ${loading ? 'opacity-50 cursor-not-allowed' : ''}
-                  `}
+                  aria-current={activeTab === tab.id ? 'page' : undefined}
+                  className={`nav-tab ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <tab.icon className="w-4 h-4" />
                   {tab.label}
-                  {activeTab === tab.id && (
-                    <div className="absolute -bottom-px left-3 right-3 h-0.5 bg-ink anim-fade"></div>
-                  )}
                 </button>
               ))}
             </div>
 
-            {!loading && targetWords.length > 0 && <div className="state-legend px-4 pt-3"><span><i className="legend-swatch bg-signal" aria-hidden="true" />Signal colour: target word</span></div>}
-            {!loading && (() => {
-              const [shown, total, noun] = activeTab === 'sentences' ? [visibleSentences.length, sentences.length, 'flashcard'] : [visibleWords.length, targetWords.length, 'word'];
-              return (
-                <div className="px-4 py-3 text-sm text-muted border-b border-line flex flex-wrap items-center gap-3">
-                  <span className="whitespace-nowrap">
-                    <b className="tabular-nums font-medium text-ink ">{shown.toLocaleString('en-US')}</b>{q && ` of ${total.toLocaleString('en-US')}`} {total === 1 && !q ? noun : noun + 's'}
-                  </span>
-                  <div className="relative ml-auto w-full max-w-xs">
-                    <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search"
-                           onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}
-                           className="field py-2 pl-9 text-sm" />
-                  </div>
-                </div>
-              );
-            })()}
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your cards" aria-label="Search your cards"
+                     onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}
+                     className="field py-2 pl-9 text-sm bg-surface border-transparent focus:bg-paper" />
+            </div>
+            </div>
 
             {/* Table Content */}
             <div className="flex-1 overflow-auto custom-scrollbar">
@@ -1226,7 +1217,7 @@ className="btn-line"
                       <thead className="bg-surface sticky top-0 z-10">
                         <tr>
                           {['ID', 'Plaintext', 'Translation', 'Length', 'Analyzed'].map(h => (
-                            <th key={h} className="px-4 py-3 tabular-nums text-[12px] font-medium text-muted uppercase tracking-wider border-b border-ink">{h}</th>
+                            <th key={h} className="px-4 py-3 text-[13px] font-medium text-muted border-b border-line">{h}</th>
                           ))}
                         </tr>
                       </thead>
@@ -1264,7 +1255,7 @@ className="btn-line"
                       <thead className="bg-surface sticky top-0 z-10">
                         <tr>
                           {['Rank', 'Lemma', 'Word', 'Translation', 'Flashcards', 'Known'].map(h => (
-                            <th key={h} className="px-4 py-3 tabular-nums text-[12px] font-medium text-muted uppercase tracking-wider border-b border-ink">{h}</th>
+                            <th key={h} className="px-4 py-3 text-[13px] font-medium text-muted border-b border-line">{h}</th>
                           ))}
                         </tr>
                       </thead>
@@ -1300,6 +1291,7 @@ className="btn-line"
           </>
         )}
       </section>
+      </div>
     </div>
   );
 }

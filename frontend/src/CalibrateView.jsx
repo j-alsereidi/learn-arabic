@@ -30,7 +30,7 @@ const MoreMenu = ({ onExport, onImport, onReset, resetArmed, onDisarm }) => {
           <button onClick={() => { onExport(); setOpen(false); }} className={item}><Download className="w-4 h-4" />Export known words</button>
           <button onClick={() => { onImport(); setOpen(false); }} className={item}><Upload className="w-4 h-4" />Import known words</button>
           <button onClick={onReset} className={`${item} border-t border-line ${resetArmed ? '!bg-danger !text-paper' : ''}`}>
-            <RotateCcw className="w-4 h-4" />{resetArmed ? 'Click again to reset everything' : 'Reset all to unknown'}
+            <RotateCcw className="w-4 h-4" />{resetArmed ? 'Reset your vocabulary to 0?' : 'Reset all to unknown'}
           </button>
         </div>
       )}
@@ -142,10 +142,10 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
   const iconButton = 'grid place-items-center w-12 h-12 rounded-md border border-line text-body hover:text-ink hover:border-ink transition-colors disabled:opacity-30 disabled:hover:border-line';
 
   return (
-    <div className="space-y-8 select-none">
+    <div className="select-none md:min-h-dvh flex flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1240px] mx-auto w-full">
       <PageHeader title="Calibrate" tagline="Tap the words you don’t know." onGuide={guide.show} onClose={onClose} />
       <Guide id="calibrate" {...guide} />
-      {/* Frequency ranges: one bar from common to rare; each segment fills as its words are judged known */}
+      {/* Frequency ranges: one bar from common to rare across the window; each segment fills as its words are judged known */}
       <div>
         <div className="flex gap-1">
           {page.strata.map((s, i) => {
@@ -159,7 +159,7 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
                 aria-label={`Ranks ${s.lo} to ${s.hi}`} aria-current={current || undefined}
                 className="flex-1 min-w-0 min-h-11 flex items-center group"
               >
-                <span className={`block w-full overflow-hidden rounded-full transition-[height,opacity] duration-200 group-hover:opacity-75 ${current ? 'h-3 outline outline-2 outline-offset-2 outline-signal' : 'h-2'}`}
+                <span className={`block w-full overflow-hidden rounded-full transition-[height,opacity] duration-200 group-hover:opacity-75 ${current ? 'h-3 outline outline-2 outline-offset-2 outline-signal' : 'h-2 opacity-40'}`}
                       style={{ background: 'var(--map-unknown)' }}>
                   <span className="block h-full" style={{ width: `${(100 * s.known) / s.size}%`, background: 'var(--map-known)' }} />
                 </span>
@@ -174,6 +174,9 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
         </div>
       </div>
 
+      {/* the page of words fills the workspace, under the level it comes from */}
+      <div className="flex-1">
+      {page.mode !== 'done' && <h2 className="mb-4 text-[22px] font-semibold tracking-tight text-ink">Level {page.stratum + 1} <span className="font-normal text-muted">of {page.strata.length}</span></h2>}
       {page.mode === 'done' ? (
         <div className="border-y border-line py-12 sm:py-16 anim-rise">
           <CheckCircle2 className="w-8 h-8 text-ink mb-6" />
@@ -198,7 +201,7 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
                   aria-pressed={isUnknown}
                   className={`relative w-full min-h-[7.5rem] py-4 flex flex-col items-center justify-center rounded-md border transition-[background-color,border-color,color,transform] duration-200 active:scale-[.98]
                     ${isUnknown
-                      ? 'bg-signal/[.07] border-signal text-signal'
+                      ? 'bg-miss/[.08] border-miss text-miss'
                       : 'bg-surface border-line text-ink hover:border-muted'}`}
                 >
                   <span className="font-arabic text-[28px] leading-[1.7]">{l.plaintext}</span>
@@ -211,7 +214,9 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
         </>
       )}
 
-      <div className="flex flex-wrap gap-3 justify-between pt-2 border-t border-line">
+      </div>
+      {/* the action bar stays at the bottom of the window */}
+      <div className="md:sticky md:bottom-4 z-10 flex flex-wrap gap-3 justify-between px-3 py-3 rounded-xl bg-paper shadow-pop">
         <div className="flex gap-2">
           <button onClick={back} disabled={position === 0 || busy} title="Previous page" aria-label="Previous page" className={iconButton}>
             <ArrowLeft className="w-5 h-5" />
@@ -227,7 +232,7 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
               onClick={() => setUnknown(allUnknown ? new Set() : new Set(page.lemmas.map(l => l.lemma_id)))}
               title="Mark all unknown"
               aria-label="Mark all unknown"
-              className={allUnknown ? 'grid place-items-center w-12 h-12 rounded-md border border-signal text-signal bg-signal/10 transition-colors' : iconButton}
+              className={allUnknown ? 'grid place-items-center w-12 h-12 rounded-md border border-miss text-miss bg-miss/10 transition-colors' : iconButton}
             >
               <ListX className="w-5 h-5" />
             </button>

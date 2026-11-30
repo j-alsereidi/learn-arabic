@@ -44,7 +44,8 @@ const fmt = (n) => n.toLocaleString('en-US');
 // "You know x words!": how far you've come, as an age and as text coverage. Dragging the ruler (or typing a count)
 // tries other sizes, as if the next words were learned in frequency order; Reset goes back to yours.
 // onCalibrate: with no known words, the subtitle sends you to Calibrate
-const ProgressHero = ({ states, occ, onCalibrate }) => {
+// stacked: one column, for a side pane
+const ProgressHero = ({ states, occ, onCalibrate, stacked = false }) => {
   const [trying, setTrying] = useState(null); // a vocabulary size being tried, or null for yours
   const [typed, setTyped] = useState('');
   const ready = !!(states && occ);
@@ -73,7 +74,7 @@ const ProgressHero = ({ states, occ, onCalibrate }) => {
     <section className="relative" aria-busy={!ready}>
       {/* laid out (invisibly) while loading, so nothing moves when it appears */}
       {!ready && <div className="absolute inset-0 grid place-items-center text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>}
-      <div className={`grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-x-14 gap-y-8 lg:items-end ${ready ? '' : 'invisible'}`} aria-hidden={!ready}>
+      <div className={`grid ${stacked ? '' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-x-14'} gap-y-8 lg:items-end ${ready ? '' : 'invisible'}`} aria-hidden={!ready}>
         <div>
           <p className="eyebrow">{trying === null ? 'You know' : 'If you knew'}</p>
           <p className="t-h1 tabular-nums mt-1">
@@ -109,7 +110,7 @@ const ProgressHero = ({ states, occ, onCalibrate }) => {
                      onChange={(e) => tryCount(wordsFor(ageAt(+e.target.value / 10), model.n))}
                      className="absolute inset-y-0 -inset-x-3 w-[calc(100%+24px)] !h-full m-0 opacity-0 cursor-ew-resize" />
             </div>
-            <div className={`vocabulary-reset flex items-center gap-2 ${trying === null ? 'invisible' : ''}`}>
+            <div className={`vocabulary-reset flex items-center gap-2 ${trying === null ? `invisible ${stacked ? '!absolute' : ''}` : ''}`}>
               <input type="number" min="0" max={model.n} value={typed} aria-label="Words known"
                      onChange={(e) => { setTyped(e.target.value); if (e.target.value !== '') setTrying(Math.max(0, Math.min(model.n, Math.round(+e.target.value)))); }}
                      className="field w-24 py-2 tabular-nums " />

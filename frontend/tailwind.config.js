@@ -1,6 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-// Tokens live in src/index.css (light + dark); see docs/redesign/STYLE_SPEC.md.
-// `colors` replaces Tailwind's palette (not `extend`), so only the design tokens exist.
+// "Biro and ink" tokens live in src/index.css (light + dark); see DESIGN.md.
 const color = name => `rgb(var(--${name}) / <alpha-value>)`;
 module.exports = {
   content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
@@ -9,16 +8,22 @@ module.exports = {
       transparent: 'transparent', current: 'currentColor',
       paper: color('paper'), surface: color('surface'), raised: color('raised'),
       ink: color('ink'), body: color('body'), muted: color('muted'), line: color('line'),
-      signal: color('signal'), 'on-signal': color('on-signal'), danger: color('danger'), overlay: color('overlay'),
+      signal: color('signal'), 'on-signal': color('on-signal'), danger: color('danger'), miss: color('miss'), overlay: color('overlay'),
       slab: color('slab'), 'on-slab': color('on-slab'), 'slab-signal': color('slab-signal'),
     },
     extend: {
       fontFamily: {
-        sans: ['"Schibsted Grotesk"', '"Schibsted Fallback"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        arabic: ['"Noto Naskh Arabic"', '"Naskh Fallback"', 'Tahoma', 'serif'],
+        sans: ['Manrope', '"Manrope Fallback"', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'Menlo', 'monospace'],
+        arabic: ['Amiri', '"Noto Naskh Arabic"', 'Tahoma', 'serif'],
+        ruqaa: ['"Aref Ruqaa"', 'Amiri', 'serif'],
       },
-      borderRadius: { DEFAULT: '4px', md: '8px', lg: '12px', xl: '12px', '2xl': '16px' },
-      boxShadow: { pop: '0 12px 32px -12px rgb(var(--shadow) / .35), 0 0 0 1px rgb(var(--line))' },
+      borderRadius: { DEFAULT: '6px', md: '8px', lg: '12px', xl: '20px', '2xl': '20px' },
+      boxShadow: {
+        pop: '0 1px 2px rgb(var(--shadow) / .06), 0 12px 32px -8px rgb(var(--shadow) / .18), 0 0 0 1px rgb(var(--line))',
+        lift: '0 1px 2px rgb(var(--shadow) / .05), 0 8px 24px -10px rgb(var(--shadow) / .16)',
+        window: '0 1px 1px rgb(var(--shadow) / .04), 0 24px 64px -24px rgb(var(--shadow) / .28), 0 0 0 1px rgb(var(--line))',
+      },
       transitionTimingFunction: { out: 'cubic-bezier(.2,.7,.2,1)' },
     },
   },

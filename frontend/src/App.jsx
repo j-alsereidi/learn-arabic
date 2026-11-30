@@ -7,20 +7,20 @@ import CalibrateView from './CalibrateView';
 import Landing from './Landing';
 import AppearanceControl from './AppearanceControl';
 import { Wordmark } from './ui';
+import logo from './logo.png';
 import { calibrationEntry } from './calibrationEntry';
 import { SignInDialog, SignInButton, AccountMenu } from './AccountView';
 import { currentSession, startGuest } from './auth';
-import { Library, MessagesSquare, Layers, Grid3x3, SlidersHorizontal } from 'lucide-react';
+import { Library, MessagesSquare, Layers, Map, Gauge } from 'lucide-react';
 
-// Calibration comes first; all learning views remain directly accessible.
-const VIEWS = [
-  { id: 'atlas', label: 'Atlas', icon: Grid3x3 },
+// The three learning tools first; Calibrate and Library sit apart as the secondary ones.
+const NAV = [
+  { id: 'atlas', label: 'Atlas', icon: Map },
   { id: 'flashcards', label: 'Flashcards', icon: Layers },
   { id: 'tutor', label: 'Tutor', icon: MessagesSquare },
+  { id: 'calibrate', label: 'Calibrate', icon: Gauge, apart: true },
   { id: 'library', label: 'Library', icon: Library },
 ];
-const CALIBRATE = { id: 'calibrate', label: 'Calibrate', icon: SlidersHorizontal };
-const NAV = [CALIBRATE, ...VIEWS];
 const API = process.env.REACT_APP_API_URL || '';
 const readJson = path => fetch(`${API}${path}`).then(r => {
   if (!r.ok) throw new Error('Setup status unavailable');
@@ -115,56 +115,77 @@ const App = () => {
     </>
   );
 
+  // The workspace (md and up): an icon rail at the left and the open tool filling the rest of the window, each tool
+  // laying out its own toolbar and panes. Phones keep a single scrolling column and the bottom dock.
   return (
-    <div className="min-h-screen bg-paper text-ink">
-      {/* Masthead: wordmark, numbered tabs, appearance and account */}
-      <header className="sticky top-0 z-40 bg-paper border-b border-line">
-        <div className="max-w-[1320px] mx-auto h-16 px-4 md:px-8 flex items-center gap-4 lg:gap-6">
-          <button type="button" onClick={() => { setEntered(false); window.scrollTo(0, 0); }} aria-label="ATLAS home page" title="Home page"
-                  className="-ml-2 px-2 min-h-[44px] rounded-md hover:bg-raised transition-colors"><Wordmark /></button>
-          <nav className="hidden md:flex items-stretch self-stretch mx-auto" aria-label="Main">
-            {NAV.map(({ id, label }, i) => (
-              <button key={id} onClick={() => go(id)} aria-label={label} aria-current={currentView === id ? 'page' : undefined}
-                      className={`nav-tab relative flex items-center gap-2 px-2 lg:px-4 whitespace-nowrap text-[16px] transition-colors ${currentView === id ? 'text-ink font-medium' : 'text-muted hover:text-ink'}`}>
-                <span className="hidden xl:inline tabular-nums text-[12px] text-muted">0{i + 1}</span>
-                <span>{label}</span>
-                {id === 'calibrate' && calibrationCue && <><small className="chip bg-signal/10 text-signal hidden xl:inline-flex">{calibrationCue}</small><span className="xl:hidden w-2 h-2 rounded-full bg-signal" title={calibrationCue} /></>}
-                {alerting(id) && id === 'tutor' && <span className="w-2 h-2 rounded-full bg-ink" aria-label="New reply" />}
-              </button>
-            ))}
-          </nav>
-          <div className="ml-auto md:ml-0 flex items-center gap-2">
-            <AppearanceControl />
-            {user ? <AccountMenu user={user} onUser={setUser} up={false} /> : <SignInButton onClick={() => setSigningIn(true)} />}
-          </div>
+    <div className="min-h-screen md:h-dvh md:grid md:grid-cols-[76px_minmax(0,1fr)] xl:grid-cols-[224px_minmax(0,1fr)] bg-paper text-ink">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-[80] focus:top-3 focus:left-3 btn-ink">Skip to content</a>
+
+      {/* the rail: home at the top, the five tools, then appearance and the account at the bottom. An icon rail on
+          tablets, a wide one with labels from xl (1280px) up; the calligraphy rises from its foot, as behind 3002's page headers. */}
+      <aside className="relative isolate hidden md:flex flex-col items-center xl:items-stretch gap-1 py-3 xl:px-4 border-r border-line bg-paper">
+        <div className="callig inset-0 -z-10 [--callig-opacity:.13] [mask-image:linear-gradient(to_top,#000_35%,transparent_85%)]" aria-hidden="true" />
+        <button type="button" onClick={() => { setEntered(false); window.scrollTo(0, 0); }} aria-label="ATLAS home page" title="Home page"
+                className="flex items-center justify-center xl:justify-start gap-3 w-12 xl:w-auto h-12 mb-3 xl:px-1.5 rounded-lg hover:bg-ink/[.06] transition-colors">
+          <img src={logo} alt="" className="w-9 h-9 rounded-lg" />
+          <span className="hidden xl:inline font-semibold text-[17px] tracking-[-0.01em] text-ink">ATLAS</span>
+        </button>
+        <nav className="flex flex-col gap-1" aria-label="Main">
+          {NAV.map(({ id, label, icon: Icon, apart }) => (
+            <React.Fragment key={id}>{apart && <hr className="my-2 mx-auto w-8 xl:w-full border-line" />}
+            <button onClick={() => go(id)} aria-label={label} aria-current={currentView === id ? 'page' : undefined} title={label}
+                    className={`relative flex flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 w-[64px] xl:w-full h-[60px] xl:h-11 xl:px-3 rounded-lg text-[11px] xl:text-[15px] font-medium transition-colors
+                      ${currentView === id ? 'bg-paper text-ink shadow-[0_1px_2px_rgb(var(--shadow)/.08),0_0_0_1px_rgb(var(--line))]' : 'text-muted hover:text-ink hover:bg-ink/[.05]'}`}>
+              <Icon className={`w-5 h-5 ${currentView === id ? 'text-signal' : ''}`} aria-hidden="true" />
+              <span>{label}</span>
+              {alerting(id) && <span className="absolute top-2 right-3 xl:top-1/2 xl:-translate-y-1/2 w-2 h-2 rounded-full bg-signal" aria-label={id === 'tutor' ? 'New reply' : undefined} />}
+              {id === 'calibrate' && calibrationCue && <span className="sr-only">{calibrationCue}</span>}
+            </button>
+            </React.Fragment>
+          ))}
+        </nav>
+        <div className="mt-auto flex flex-col xl:flex-row items-center xl:justify-between gap-2">
+          <AppearanceControl vertical />
+          {user ? <AccountMenu user={user} onUser={setUser} side /> : <SignInButton onClick={() => setSigningIn(true)} compact />}
+        </div>
+      </aside>
+
+      {/* phones: a top bar with the logo, appearance and account */}
+      <header className="md:hidden sticky top-0 z-40 h-14 px-4 flex items-center gap-3 bg-paper border-b border-line">
+        <button type="button" onClick={() => { setEntered(false); window.scrollTo(0, 0); }} aria-label="ATLAS home page" className="-ml-2 px-2 min-h-[44px] rounded-md"><Wordmark /></button>
+        <div className="ml-auto flex items-center gap-1">
+          <AppearanceControl />
+          {user ? <AccountMenu user={user} onUser={setUser} up={false} /> : <SignInButton onClick={() => setSigningIn(true)} compact />}
         </div>
       </header>
       {signingIn && <SignInDialog onClose={() => setSigningIn(false)} />}
 
-      <main onPointerDownCapture={() => { entryDecided.current = true; }} onKeyDownCapture={() => { entryDecided.current = true; }}
-            className="max-w-[1320px] mx-auto px-4 md:px-8 pt-8 md:pt-12 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-16">
-        <div key={currentView} className="anim-fade">
+      <main id="main" tabIndex={-1} onPointerDownCapture={() => { entryDecided.current = true; }} onKeyDownCapture={() => { entryDecided.current = true; }}
+            className="min-w-0 md:h-dvh md:overflow-y-auto custom-scrollbar md:bg-surface/60 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 outline-none">
+        {/* the Tutor renders below (kept mounted), so this wrapper exists only for the other tools: an empty one
+            would still take up space above the chat */}
+        {currentView !== 'tutor' && <div key={currentView} className="anim-fade">
           {currentView === 'library' && <LibraryView focusSentenceId={libraryFocus} onOpenWord={(id) => { setAtlasFocus(id); chooseView('atlas'); }} />}
           {currentView === 'flashcards' && <FlashcardsView onTutor={() => go('tutor')} onOpenWord={(id) => { setAtlasFocus(id); chooseView('atlas'); }}
                                                           onAutoCreate={() => { setAtlasFocus('auto'); chooseView('atlas'); }} />}
           {currentView === 'atlas' && <AtlasView onCalibrate={() => go('calibrate')} focusWordId={atlasFocus} />}
           {currentView === 'calibrate' && <CalibrateView onClose={() => go(beforeCalibrate.current)} initialEntry={initialCalibration} onStatus={onCalibrationStatus} />}
-        </div>
+        </div>}
         {/* Kept mounted after the first visit so the chat survives switching views */}
         {tutorOpened.current && (
-          <div className={currentView === 'tutor' ? '' : 'hidden'}><TutorView onReply={() => viewRef.current !== 'tutor' && setTutorAlert(true)}
+          <div className={currentView === 'tutor' ? 'md:h-full' : 'hidden'}><TutorView onReply={() => viewRef.current !== 'tutor' && setTutorAlert(true)}
                                                                               onViewSentence={(id) => { setLibraryFocus(id); chooseView('library'); }} /></div>
         )}
       </main>
 
-      {/* Phones: a floating dock in place of the tabs */}
-      <nav className="md:hidden fixed z-40 inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] bg-slab text-on-slab rounded-lg grid grid-cols-5 p-1" aria-label="Main">
-        {NAV.map(({ id, label, icon: Icon }) => (
+      {/* Phones: a floating dock in place of the rail */}
+      <nav className="md:hidden fixed z-40 inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] bg-paper rounded-xl shadow-pop grid grid-cols-5 p-1" aria-label="Main">
+        {NAV.map(({ id, label, icon: Icon, apart }) => (
           <button key={id} onClick={() => go(id)} aria-label={label} aria-current={currentView === id ? 'page' : undefined}
-                  className={`relative flex flex-col items-center gap-1 py-2 rounded-md text-[12px] font-medium transition-colors ${currentView === id ? 'bg-paper text-ink' : 'text-on-slab/80'}`}>
+                  className={`relative flex flex-col items-center gap-1 py-2 rounded-lg ${apart ? 'before:absolute before:-left-0.5 before:inset-y-3 before:w-px before:bg-line' : ''} text-[11px] max-[359px]:text-[0px] font-medium transition-colors ${currentView === id ? 'bg-signal/10 text-signal' : 'text-muted'}`}>
             <Icon className="w-5 h-5" />
             {label}
-            {alerting(id) && <span className="absolute top-2 right-[calc(50%-16px)] w-2 h-2 rounded-full bg-slab-signal" />}
+            {alerting(id) && <span className="absolute top-2 right-[calc(50%-16px)] w-2 h-2 rounded-full bg-signal" />}
             {id === 'calibrate' && calibrationCue && <span className="sr-only">{calibrationCue}</span>}
           </button>
         ))}

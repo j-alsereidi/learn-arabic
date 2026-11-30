@@ -1,20 +1,15 @@
-# ATLAS, "Workspace" design
+# ATLAS design
 
-The "Biro and ink" look (`../calligraphy`) with the app laid out like a desktop app: no page margins, the whole window
-used. Its landing page is the same as the calligraphy design's.
+A side rail (icons on tablets, icons with labels from 1280px up, the calligraphy rising from its foot) and side-by-side
+panes. Each tool sits in a padded, centred container (up to 1560px; Calibrate 1240px) on a lightly tinted ground, and the panes are
+white rounded panels with 20px between them. The page title is a row of its own, not a bar.
 
-**Layout (md and up).** A 76px icon rail at the left (home, the five tools, appearance, account) and the open tool
-filling the rest. Each tool has a 64px toolbar (title, its own controls, the guide, a close X) and, from 1024px, panes
-that scroll on their own:
-- Atlas: the map at full height on the left (next words and auto-create below it); the open word, or your progress
-  when none is open, in a 400 to 460px right pane. Search sits in the toolbar.
-- Flashcards: the review session in the middle; the calendar, streaks, settings and learning list in the right rail.
-- Library: the collection table filling the left; the card editor in a 480 to 560px right pane.
-- Tutor: the chat in a readable column; the scene and the words of the conversation (with Mark known) on the right.
-- Calibrate: the frequency bar across the window, the words filling it (up to ten columns), an action bar pinned to
-  the bottom.
-
-Phones keep one scrolling column, a top bar and the bottom dock.
+- Atlas: a map of a sensible height (440 to 500px) with auto-create and the next words under it; the open word or your
+  progress in a panel at the right.
+- Flashcards: the session panel and the schedule panel side by side.
+- Library: "Your collection" (count, Sentences/Words switch, search in one header row) beside the card editor.
+- Tutor: the chat panel and the scene/words panel side by side.
+- Calibrate: twenty words as 5 by 4, a floating action bar at the bottom.
 
 ## The look (from the calligraphy design)
 

@@ -8,7 +8,6 @@ import { THEME_EVENT } from './theme';
 const API_BASE = process.env.REACT_APP_API_URL || '';
 const COLS = 200; // lemmas per heatmap row, by rank
 const MAX_ADD = 100;
-const STATE_COLOR = { k: 'var(--map-known)', u: 'var(--map-unknown)' }; // known, unknown
 const post = (path, body) => fetch(`${API_BASE}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const isTyping = (el) => el.closest?.('input, textarea, select, [contenteditable="true"]');
 
@@ -189,7 +188,7 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
   const center = () => ({ x: size.current.w / 2, y: size.current.h / 2 });
 
   return (
-    <div ref={wrap} className="relative h-[55vh] lg:h-[580px] rounded-lg overflow-hidden bg-surface border border-line">
+    <div ref={wrap} className="relative h-[55vh] lg:h-[440px] xl:h-[500px] rounded-lg overflow-hidden bg-surface border border-line">
       <canvas
         ref={canvas}
         className="block w-full h-full cursor-grab active:cursor-grabbing"
@@ -234,7 +233,7 @@ const TotalsToast = ({ toast, onDone }) => {
         {[[shown.cards, 'flashcards'], [shown.words, 'words']].map(([v, label]) => (
           <div key={label}>
             <div className="text-[clamp(36px,9vw,56px)] leading-none font-semibold tracking-[-0.03em] tabular-nums overflow-hidden"><span key={v} className="totals-rise">{v.toLocaleString('en-US')}</span></div>
-            <div className="text-[12px] font-medium uppercase tracking-[.08em] opacity-60 mt-2">{label}</div>
+            <div className="text-[12px] font-medium opacity-60 mt-2">{label}</div>
           </div>
         ))}
       </div>
@@ -288,7 +287,7 @@ const SearchBox = ({ onPick }) => {
         onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) pick(hits[0].lemma_id); if (e.key === 'Escape') setOpen(false); }}
         placeholder="ID, عربي, Buckwalter, English"
         aria-label="Search vocabulary by ID, Arabic, Buckwalter or English"
-        className="field min-h-[52px] pl-12 text-[16px]"
+        className="field min-h-[44px] pl-11 text-[15px] bg-surface border-transparent focus:bg-paper"
       />
       {open && hits.length > 0 && (
         <div className="absolute z-30 mt-2 w-full pop overflow-hidden anim-rise">
@@ -426,17 +425,19 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
   const detailKnown = detail && summary?.states[detail.lemma_id - 1] === 'k';
 
   return (
-    <div className="space-y-8">
-      <PageHeader title="Atlas" tagline="Every Arabic word, by rank." onGuide={guide.show} />
+    <div className="lg:h-dvh lg:flex lg:flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full">
+      <PageHeader title="Atlas" tagline="Your map of Arabic." onGuide={guide.show} />
       <Guide id="atlas" {...guide} />
-      <ProgressHero states={summary?.states} occ={occ} onCalibrate={onCalibrate} />
-      <SearchBox onPick={(id) => { focusWord(id); heatRef.current?.focus({ preventScroll: true }); }} />
 
-      <div ref={mapRef} className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] gap-5 scroll-mt-24">
+      {/* the workspace: the map and its lists scroll at the left, the open word (or your progress) holds the right */}
+      <div ref={mapRef} className="lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px] scroll-mt-24">
+        <div className="lg:min-h-0 lg:overflow-y-auto custom-scrollbar lg:pr-2 space-y-8">
+        <div className="space-y-3">
+        <SearchBox onPick={(id) => { focusWord(id); heatRef.current?.focus({ preventScroll: true }); }} />
         <div ref={heatRef} tabIndex={-1} className="relative outline-none">
           {summary
             ? <Heatmap states={summary.states} texts={texts} focus={focus} centerOn={centerOn} onPick={(id) => focusWord(id, false)} />
-            : <div className="h-[55vh] lg:h-[580px] rounded-lg bg-surface border border-line grid place-items-center text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>}
+            : <div className="h-[55vh] lg:h-[440px] xl:h-[500px] rounded-lg bg-surface border border-line grid place-items-center text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>}
           {/* Phones: the details sit below the map, so name the tapped word and offer a jump to them */}
           {detail && !loading && (
             <button onClick={() => detailRef.current?.scrollIntoView({ behavior: 'smooth' })}
@@ -446,20 +447,69 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
               <ChevronDown className="w-4 h-4 text-muted" />
             </button>
           )}
-          <div className="state-legend mt-3" aria-label="Vocabulary map legend">
-            {[['k', 'Known'], ['u', 'Unknown']].map(([s, label]) => (
-              <span key={s} className="flex items-center gap-2"><span className="w-3 h-3 rounded-full" style={{ background: STATE_COLOR[s] }} />{label}</span>
+        </div>
+        </div>
+          {/* Add N comprehensible sentences, one per top unknown word */}
+          <div ref={autoRef} key={flash} className={`bg-slab text-on-slab rounded-lg p-6 md:p-8 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-6 items-center ${flash ? 'atlas-flash' : ''}`}>
+            <style>{`
+              .atlas-flash { animation: atlas-flash .4s ease-out 2; }
+              @keyframes atlas-flash { 50% { outline: 2px solid rgb(var(--focus)); outline-offset: 4px; } }
+              @media (prefers-reduced-motion: reduce) { .atlas-flash { animation: none; outline: 2px solid rgb(var(--focus)); outline-offset: 4px; } }
+            `}</style>
+            <div>
+              <p className="text-[12px] font-medium opacity-80 flex items-center gap-2"><WandSparkles className="w-4 h-4" />Auto-create</p>
+              <h3 className="t-h3 !text-on-slab mt-2">Add a card for each of the next <span className="tabular-nums underline decoration-slab-signal decoration-2 underline-offset-4">{count}</span> words</h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <input type="range" min={1} max={Math.max(1, maxN)} value={count} disabled={!maxN} onChange={(e) => setCount(+e.target.value)}
+                     aria-label="Number of sentences" className="flex-1 min-w-[160px]" />
+              <input type="number" min={1} max={maxN} value={count} disabled={!maxN} aria-label="Number of sentences"
+                     onChange={(e) => setCount(Math.max(1, Math.min(maxN, +e.target.value || 1)))}
+                     className="w-20 min-h-[44px] bg-transparent border border-on-slab/40 rounded-md px-3 text-center tabular-nums text-on-slab outline-none focus:border-on-slab" />
+              <button onClick={() => setEditing(true)} disabled={!maxN} aria-label="Edit" title="Edit"
+                      className="btn border border-on-slab/40 text-on-slab hover:border-on-slab">
+                <Pencil className="w-4 h-4" /><span>Edit</span>
+              </button>
+              <button onClick={() => addSentences(batch.map(w => ({ id: chosen(w).id, target: w.lemma_id })), true)} disabled={!maxN || busy}
+                      className="btn-slab px-5 min-w-[8.5rem] justify-center tabular-nums">
+                {busy ? <Loader className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Add {count}
+              </button>
+            </div>
+          </div>
+
+          {/* Next most common words: click a card to show it on the map and pick its sentence */}
+          <div>
+          <div className="flex items-baseline justify-between gap-4 mb-4"><h3 className="text-[22px] font-semibold tracking-tight">Next most common words</h3><p className="eyebrow flex items-center gap-2"><ListOrdered className="w-4 h-4" />By rank</p></div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 border-t border-l border-line">
+            {words.slice(0, 12).map(w => (
+              <div key={w.lemma_id} role="button" tabIndex={0}
+                   onClick={() => { focusWord(w.lemma_id); mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.currentTarget.click(); } }}
+                   className={`border-r border-b border-line p-5 flex items-center gap-3 cursor-pointer transition-colors ${w.lemma_id === focus ? 'bg-surface shadow-[inset_0_-2px_0_rgb(var(--signal))]' : 'hover:bg-surface'}`}>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="tabular-nums text-[14px] text-muted leading-none pt-1">#{w.lemma_id}</span>
+                    <span className="font-arabic text-[28px] text-ink leading-relaxed" dir="rtl">{w.plaintext}</span>
+                  </div>
+                  <div className="text-[16px] text-body break-words">{formatGloss(w.translation)}</div>
+                  <div className="text-[12px] font-medium text-muted mt-2"><b className="font-semibold text-ink">{w.count}</b> i+1 {w.count === 1 ? 'card' : 'cards'} found</div>
+                </div>
+                <button onClick={(e) => { e.stopPropagation(); addSentences([{ id: chosen(w).id, target: w.lemma_id }]); }} aria-label="Add 1st flashcard" title="Add 1st flashcard" className="icon-btn"><BookPlus className="w-5 h-5" /></button>
+                <button onClick={(e) => { e.stopPropagation(); setKnown(w.lemma_id, true); }} aria-label="Mark known" title="Mark known" className="icon-btn"><Check className="w-5 h-5" /></button>
+              </div>
             ))}
+          </div>
           </div>
         </div>
 
-        <aside ref={detailRef} className="panel lg:h-[580px] flex flex-col scroll-mt-24">
+        <aside ref={detailRef} className="panel overflow-hidden flex flex-col lg:min-h-0 scroll-mt-24">
           {loading ? (
             <div className="flex-1 grid place-items-center py-16 text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>
           ) : !detail ? (
-            <div className="p-7 space-y-4 text-body leading-relaxed">
-              <p className="eyebrow">Start here</p>
-              <h2 className="text-[28px] leading-[1.1] font-semibold tracking-tight text-ink">Pick any dot to open its word</h2>
+            <div className="lg:overflow-y-auto custom-scrollbar p-6 space-y-4 text-body leading-relaxed">
+              <ProgressHero states={summary?.states} occ={occ} onCalibrate={onCalibrate} stacked />
+              <hr className="border-line !my-6" />
+              <h2 className="text-[28px] leading-[1.1] font-semibold tracking-tight text-ink">Welcome to your Arabic Language Atlas!</h2>
               <p>This heatmap updates as your Arabic vocabulary grows. Explore the entire Arabic lexicon, or {/* a span, not a <button>: buttons are always inline-block, so the phrase couldn't wrap like text; the padding makes a 44px target */}<span role="button" tabIndex={0} onClick={jumpToAuto}
                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpToAuto(); } }}
                  className="py-3 text-ink font-medium cursor-pointer underline decoration-line hover:decoration-ink decoration-2 underline-offset-4">automatically add comprehensible flashcards</span> to your deck.</p>
@@ -482,7 +532,6 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
                 <ul className="space-y-2 mb-5 text-ink text-[16px] list-[square] pl-5 marker:text-muted">
                   {glosses.map(g => <li key={g}>{g}</li>)}
                 </ul>
-                {detail.sentences.length > 0 && <div className="state-legend mb-3"><span><i className="legend-swatch legend-target" aria-hidden="true" />Underlined: target word</span><span className="text-signal">Signal colour: unknown words</span></div>}
                 {detail.sentences.map(s => (
                   <SentenceRow key={s.id} s={s} selected={s.id === selected} onSelect={() => setSelected(s.id)} dictionary={detail.dictionary} onWord={focusWord} />
                 ))}
@@ -501,58 +550,6 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
             </>
           )}
         </aside>
-      </div>
-
-      {/* Add N comprehensible sentences, one per top unknown word */}
-      <div ref={autoRef} key={flash} className={`bg-slab text-on-slab rounded-lg p-6 md:p-8 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-6 items-center ${flash ? 'atlas-flash' : ''}`}>
-        <style>{`
-          .atlas-flash { animation: atlas-flash .4s ease-out 2; }
-          @keyframes atlas-flash { 50% { outline: 2px solid rgb(var(--focus)); outline-offset: 4px; } }
-          @media (prefers-reduced-motion: reduce) { .atlas-flash { animation: none; outline: 2px solid rgb(var(--focus)); outline-offset: 4px; } }
-        `}</style>
-        <div>
-          <p className="text-[12px] font-medium uppercase tracking-[.08em] opacity-80 flex items-center gap-2"><WandSparkles className="w-4 h-4" />Auto-create</p>
-          <h3 className="t-h3 !text-on-slab mt-2">Add a card for each of the next <span className="tabular-nums underline decoration-slab-signal decoration-2 underline-offset-4">{count}</span> words</h3>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <input type="range" min={1} max={Math.max(1, maxN)} value={count} disabled={!maxN} onChange={(e) => setCount(+e.target.value)}
-                 aria-label="Number of sentences" className="flex-1 min-w-[160px]" />
-          <input type="number" min={1} max={maxN} value={count} disabled={!maxN} aria-label="Number of sentences"
-                 onChange={(e) => setCount(Math.max(1, Math.min(maxN, +e.target.value || 1)))}
-                 className="w-20 min-h-[44px] bg-transparent border border-on-slab/40 rounded-md px-3 text-center tabular-nums text-on-slab outline-none focus:border-on-slab" />
-          <button onClick={() => setEditing(true)} disabled={!maxN} aria-label="Edit" title="Edit"
-                  className="btn border border-on-slab/40 text-on-slab hover:border-on-slab">
-            <Pencil className="w-4 h-4" /><span>Edit</span>
-          </button>
-          <button onClick={() => addSentences(batch.map(w => ({ id: chosen(w).id, target: w.lemma_id })), true)} disabled={!maxN || busy}
-                  className="btn-slab px-5">
-            {busy ? <Loader className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Add {count}
-          </button>
-        </div>
-      </div>
-
-      {/* Next most common words: click a card to show it on the map and pick its sentence */}
-      <div>
-      <div className="flex items-baseline justify-between gap-4 mb-4"><h3 className="text-[22px] font-semibold tracking-tight">Next most common words</h3><p className="eyebrow flex items-center gap-2"><ListOrdered className="w-4 h-4" />By rank</p></div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 border-t border-l border-line">
-        {words.slice(0, 12).map(w => (
-          <div key={w.lemma_id} role="button" tabIndex={0}
-               onClick={() => { focusWord(w.lemma_id); mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
-               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.currentTarget.click(); } }}
-               className={`border-r border-b border-line p-5 flex items-center gap-3 cursor-pointer transition-colors ${w.lemma_id === focus ? 'bg-surface shadow-[inset_0_-2px_0_rgb(var(--signal))]' : 'hover:bg-surface'}`}>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-start justify-between gap-2">
-                <span className="tabular-nums text-[14px] text-muted leading-none pt-1">#{w.lemma_id}</span>
-                <span className="font-arabic text-[28px] text-ink leading-relaxed" dir="rtl">{w.plaintext}</span>
-              </div>
-              <div className="text-[16px] text-body break-words">{formatGloss(w.translation)}</div>
-              <div className="text-[12px] font-medium uppercase tracking-[.08em] text-muted mt-2"><b className="font-semibold text-ink">{w.count}</b> i+1 {w.count === 1 ? 'card' : 'cards'} found</div>
-            </div>
-            <button onClick={(e) => { e.stopPropagation(); addSentences([{ id: chosen(w).id, target: w.lemma_id }]); }} aria-label="Add 1st flashcard" title="Add 1st flashcard" className="icon-btn"><BookPlus className="w-5 h-5" /></button>
-            <button onClick={(e) => { e.stopPropagation(); setKnown(w.lemma_id, true); }} aria-label="Mark known" title="Mark known" className="icon-btn"><Check className="w-5 h-5" /></button>
-          </div>
-        ))}
-      </div>
       </div>
 
       {/* Edit: the sentence chosen for each word, swappable; hover a word for its dictionary entry */}

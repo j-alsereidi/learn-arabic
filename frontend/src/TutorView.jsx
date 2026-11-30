@@ -2,8 +2,12 @@ import React, { useState, useRef, useEffect } from 'react';
 import { SquarePen, SendHorizontal, Copy, Check, Languages, BookmarkPlus, RotateCw, Loader, SquareArrowOutUpRight } from 'lucide-react';
 import { InteractiveSentence } from './InteractiveSentence';
 import { PageHeader, Guide, useGuide } from './ui';
+import { formatGloss } from './Gloss';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
+// [id sent as `model`, label]; the Jais ones run on the home PC (local-llm.md)
+const MODELS = [['gemini', 'Gemini'], ['jais-3-36b', 'Jais 3 36B'], ['jais-3-7b', 'Jais 3 7B']];
+const MODEL_KEY = 'tutorModel';
 
 const IconButton = ({ label, onClick, disabled, children }) => (
   <button
@@ -82,6 +86,9 @@ const TutorView = ({ onReply, onViewSentence }) => {
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState(null);
   const [chatId, setChatId] = useState(0);
+  const [model, setModel] = useState(() => {
+    try { return localStorage.getItem(MODEL_KEY) || 'gemini'; } catch { return 'gemini'; }
+  });
   const chatRef = useRef(0); // responses from an abandoned chat are dropped
   const endRef = useRef(null);
 
@@ -95,6 +102,7 @@ const TutorView = ({ onReply, onViewSentence }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           scenario: currentScenario,
+          model,
           messages: history.map(({ role, text, arabic, english }) => ({ role, text, arabic, english }))
         })
       });
@@ -143,13 +151,28 @@ const TutorView = ({ onReply, onViewSentence }) => {
     }).catch(err => console.error(`Failed to save lemma ${lemmaId}:`, err));
   };
 
+  // The words this conversation has used, for the side panel: the ones you don't know yet first
+  const isKnown = (l) => known[l.lemma_id] ?? l.known;
+  const chatWords = [];
+  const seen = new Set();
+  messages.forEach(m => m.role === 'tutor' && m.tokens.forEach(t => { if (t.lemma && !seen.has(t.lemma.lemma_id)) { seen.add(t.lemma.lemma_id); chatWords.push(t.lemma); } }));
+  chatWords.sort((a, b) => isKnown(a) - isKnown(b));
+
   return (
-    <div className="tutor-view max-w-4xl mx-auto flex flex-col">
-      <PageHeader compact title="Tutor" tagline="Conversation at your level." onGuide={guide.show}>
+    <div className="tutor-view flex flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full">
+      <PageHeader title="Tutor" tagline="Conversation at your level." onGuide={guide.show}>
+        <select value={model} aria-label="Model" title="Model" className="field w-auto px-3 text-[14px]"
+                onChange={(e) => { setModel(e.target.value); try { localStorage.setItem(MODEL_KEY, e.target.value); } catch {} }}>
+          {MODELS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
         <button type="button" onClick={() => setChatId(id => id + 1)} className="btn-ink"><SquarePen className="w-4 h-4" />New chat</button>
       </PageHeader>
       <Guide id="tutor" {...guide} />
-      {scenario && <p className="pt-4 text-[16px] leading-relaxed text-body flex gap-3 anim-fade"><span className="eyebrow shrink-0 pt-0.5">Scene</span>{scenario}</p>}
+      {/* the workspace: the conversation in a readable column, its scene and words in the right panel */}
+      <div className="flex-1 min-h-0 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="panel min-h-0 flex flex-col px-4 md:px-8 pb-4">
+      <div className="w-full max-w-[860px] mx-auto flex-1 min-h-0 flex flex-col">
+      {scenario && <p className="lg:hidden pt-4 text-[16px] leading-relaxed text-body flex gap-3 anim-fade"><span className="eyebrow shrink-0 pt-0.5">Scene</span>{scenario}</p>}
 
       {messages.some(m => m.role === 'tutor') && <div className="state-legend pt-3"><span><i className="legend-swatch bg-ink" aria-hidden="true" />Known word</span><span><i className="legend-swatch bg-signal" aria-hidden="true" />Unknown word · tap to switch</span></div>}
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-6 pt-6 pb-5 pr-2">
@@ -190,9 +213,9 @@ const TutorView = ({ onReply, onViewSentence }) => {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           dir="auto"
-          placeholder="اكتب…"
+          placeholder="Write in English or Arabic…"
           aria-label="Message your tutor"
-          className="field flex-1 min-w-0 px-4 py-3 font-arabic text-[22px] leading-relaxed"
+          className="field flex-1 min-w-0 px-4 py-3 font-arabic text-[22px] leading-relaxed placeholder:font-sans placeholder:text-[16px]"
         />
         <button
           type="submit"
@@ -203,6 +226,30 @@ const TutorView = ({ onReply, onViewSentence }) => {
           <SendHorizontal className="w-5 h-5" />
         </button>
       </form>
+      </div>
+      </div>
+      <aside className="hidden lg:block panel min-h-0 overflow-y-auto custom-scrollbar p-6">
+        <h2 className="text-[13px] font-medium text-muted">Scene</h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-body">{scenario || 'Setting the scene…'}</p>
+        <h2 className="mt-8 text-[13px] font-medium text-muted">Words in this chat</h2>
+        {chatWords.length === 0 && <p className="mt-2 text-[14px] text-muted">The words of each reply collect here.</p>}
+        <ul className="mt-3 grid gap-1 list-none p-0 m-0">
+          {chatWords.map(l => {
+            const k = isKnown(l);
+            return (
+              <li key={l.lemma_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 border-b border-line">
+                <span className="min-w-0">
+                  <span className={`block font-arabic text-[20px] leading-[1.6] ${k ? 'text-ink' : 'text-signal'}`} dir="rtl" lang="ar">{l.plaintext}</span>
+                  <span className="block text-[13px] text-muted truncate">{formatGloss(l.translation) || 'No translation'}</span>
+                </span>
+                <button type="button" onClick={() => toggleKnown(l.lemma_id, k)} aria-pressed={k}
+                        className={`btn min-h-[36px] px-3 text-[13px] ${k ? 'bg-ink/[.06] text-body' : 'bg-signal/10 text-signal'}`}>{k ? 'Known' : 'Mark known'}</button>
+              </li>
+            );
+          })}
+        </ul>
+      </aside>
+      </div>
     </div>
   );
 };
