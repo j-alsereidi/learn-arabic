@@ -15,7 +15,7 @@ import urllib.request
 from dotenv import load_dotenv
 from flask import Blueprint, jsonify, request
 from .extensions import db
-from .models import Lemma, find_lemma
+from .models import Lemma, dediac, find_lemma
 from .routes import lemmatize, clean_punctuation, lemma_json, save_card
 
 load_dotenv(os.path.join(os.path.dirname(__file__), '.env'))
@@ -114,7 +114,7 @@ def check(arabic, known, new):
     tokens, violations, new_used = [], [], set()
     for raw in arabic.split():
         word = clean_punctuation(raw)
-        lemma = lemma_for(analyses[word]) if word in analyses else None
+        lemma = lemma_for(analyses[dediac(word)]) if dediac(word) in analyses else None
         tokens.append({'text': raw, 'lemma': lemma_json(lemma) if lemma else None})
         if not ARABIC.search(word) or (lemma and lemma.plaintext in known):
             continue
@@ -165,6 +165,9 @@ def tutor_reply():
         for attempt in range(MAX_ATTEMPTS):
             try:
                 reply = ask_llm(messages, model)
+                # The prompt asks for no diacritics, but models copy them from KNOWN/NEW's lemmas (حاجَة → حَاجَةٌ),
+                # leaving a reply half marked; sentences are stored bare too (Sentence.diac holds the marked form)
+                reply['arabic'] = dediac(reply['arabic'])
                 tokens, violations = check(reply['arabic'], known, new)
             except Exception:
                 if best:

@@ -150,6 +150,11 @@ def prune(text):
     """Diacritic-free form for fuzzy matching. Mirrors stripDiacritics in the frontend (NFD also drops hamza seats)."""
     return re.sub(r'[ً-ٟـٰ]', '', unicodedata.normalize('NFD', text))
 
+def dediac(text):
+    """Without diacritics (harakat, tanwin, shadda, sukun, dagger alif), exactly as Camelira returns each word:
+    unlike prune, hamza seats and tatweel stay, so أن and إن don't collide."""
+    return re.sub('[ً-ْٰ]', '', nfc(text))
+
 def bare(text):
     """Search form of a lemma: no diacritics, hamza seats or alif wasla."""
     return prune(nfc(text)).replace('ٱ', 'ا')

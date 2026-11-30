@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify, request, Response
-from .models import (AnyWord, CUSTOM_LEMMA_BASE, Lemma, MyLemma, Sentence, Word, WordInstance, bare, find_lemma,
-                     lemma_state, new_lemma, nfc, prune)
+from .models import (AnyWord, CUSTOM_LEMMA_BASE, Lemma, MyLemma, Sentence, Word, WordInstance, bare, dediac,
+                     find_lemma, lemma_state, new_lemma, nfc, prune)
 from .extensions import db
 from deep_translator import GoogleTranslator
 from deep_translator.exceptions import TooManyRequests
@@ -52,7 +52,8 @@ def clean_punctuation(text):
     return text.translate(translator).strip()
 
 def lemmatize(sentence):
-    """{surface word: top Camelira analysis}; analysis['lex'] is what Camelira's 'Lemmatized' view shows."""
+    """{surface word: top Camelira analysis}; analysis['lex'] is what Camelira's 'Lemmatized' view shows.
+    Camelira returns each word without its diacritics, so look words up by dediac(word)."""
     req = urllib.request.Request(
         CAMELIRA_URL,
         json.dumps({'dialect': 'auto', 'sentence': sentence}).encode(),
@@ -283,7 +284,7 @@ def suggest_words():
 
     for word_text in words:
         try:
-            analysis = analyses.get(word_text) or lemmatize(word_text).get(word_text, {})
+            analysis = analyses.get(dediac(word_text)) or lemmatize(word_text).get(dediac(word_text), {})
         except Exception:
             analysis = {}
         try:
