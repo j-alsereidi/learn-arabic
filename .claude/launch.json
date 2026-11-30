@@ -7,6 +7,9 @@
       "runtimeArgs": [
         "run.py"
       ],
+      "env": {
+        "PYTHONIOENCODING": "utf-8"
+      },
       "port": 5001
     },
     {

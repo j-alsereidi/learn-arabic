@@ -25,8 +25,6 @@ tutor = Blueprint('tutor', __name__)
 # (chat completions URL, model, key variable); Gemini goes through its OpenAI-compatible endpoint
 OPENAI = ('https://api.openai.com/v1/chat/completions', 'gpt-5.4-mini', 'OPENAI_API_KEY')
 GEMINI = ('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'gemini-3.6-flash', 'GEMINI_API_KEY')
-# Jais 3 on the home PC (local-llm.md): one llama-server at LOCAL_LLM_URL, which loads whichever model is named
-LOCAL_MODELS = {'jais-3-36b', 'jais-3-7b'}
 NEW_WORD_CHOICES = 50
 MAX_ATTEMPTS = 3
 ARABIC = re.compile(r'[؀-ۿ]')
@@ -56,12 +54,24 @@ SETTINGS = ['a bus stop', 'a library', "a doctor's waiting room", 'a phone call 
             'a kitchen at home', 'a bookshop', 'a walk through the old town', 'a car repair shop', 'a museum', 'a wedding',
             'a beach', 'a job interview', 'a taxi', 'a neighbour at the door', 'a mosque courtyard after prayer']
 
+def local_models():
+    """Names of the models on the home PC's llama-server (local-llm.md: its models.ini sections), [] when it's
+    off or not set up. Only the names: each entry also holds the PC's file paths."""
+    url = os.getenv('LOCAL_LLM_URL')
+    if not url:
+        return []
+    req = urllib.request.Request(url.replace('/chat/completions', '/models'),
+                                 headers={'Authorization': f"Bearer {os.getenv('LOCAL_LLM_KEY', '')}"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as res:
+            return [m['id'] for m in json.load(res)['data']]
+    except (OSError, ValueError, KeyError):  # PC off (Cloudflare's 530), unreachable, or an odd reply
+        return []
+
 def ask_llm(messages, model=None):
-    """model: one of LOCAL_MODELS, otherwise Gemini (OpenAI when there's no Gemini key)."""
-    if model in LOCAL_MODELS:
-        url, key_var = os.getenv('LOCAL_LLM_URL'), 'LOCAL_LLM_KEY'
-        if not url:
-            raise RuntimeError('LOCAL_LLM_URL is not set')
+    """model: a name from local_models(), or None for Gemini (OpenAI when there's no Gemini key)."""
+    if model:
+        url, key_var = os.environ['LOCAL_LLM_URL'], 'LOCAL_LLM_KEY'
     else:
         gemini_key = os.getenv('GEMINI_API_KEY', '')
         url, model, key_var = GEMINI if gemini_key and not gemini_key.startswith('your_') else OPENAI
@@ -70,8 +80,9 @@ def ask_llm(messages, model=None):
         body['response_format'] = {'type': 'json_object'}
     if key_var == 'LOCAL_LLM_KEY':
         # ponytail: no thinking. At high effort the 36B took minutes per answer, past gunicorn's 120 s timeout;
-        # the Camelira check and rewrites below catch rule breaks instead. Try 'high' if replies get sloppy.
-        body['chat_template_kwargs'] = {'reasoning_effort': 'low'}
+        # the Camelira check and rewrites below catch rule breaks instead. Jais reads reasoning_effort, Qwen and
+        # Gemma read enable_thinking; a chat template ignores the key it doesn't use.
+        body['chat_template_kwargs'] = {'reasoning_effort': 'low', 'enable_thinking': False}
     req = urllib.request.Request(
         url, json.dumps(body).encode(),
         {'Content-Type': 'application/json', 'Authorization': f"Bearer {os.environ[key_var]}"}
@@ -113,11 +124,22 @@ def check(arabic, known, new):
         violations.append(f"{word} (lemma {lemma.plaintext})" if lemma else word)
     return tokens, violations
 
+@tutor.route('/api/tutor/models')
+def tutor_models():
+    """The model dropdown: Gemini plus whatever the home PC's llama-server has (nothing extra while it's off)."""
+    return jsonify(['gemini'] + local_models())
+
 @tutor.route('/api/tutor', methods=['POST'])
 def tutor_reply():
     """Next tutor message. Body: {scenario, model, messages: [{role: 'tutor'|'user', arabic|text, english}]}; no messages = new chat."""
     data = request.get_json()
     history = data.get('messages', [])
+    model = data.get('model')
+    if model == 'gemini':
+        model = None
+    # Only names llama-server lists: it also answers to its hidden cache entries (with default settings)
+    elif model and model not in local_models():
+        return jsonify({'error': f"{model} isn't available (is the home PC on?)"}), 400
 
     # Words you're learning in Flashcards count as known, as in Atlas
     known = {l.plaintext for l in Lemma.query.filter(Lemma.known | Lemma.p_learned.isnot(None))}
@@ -142,7 +164,7 @@ def tutor_reply():
         best = None
         for attempt in range(MAX_ATTEMPTS):
             try:
-                reply = ask_llm(messages, data.get('model'))
+                reply = ask_llm(messages, model)
                 tokens, violations = check(reply['arabic'], known, new)
             except Exception:
                 if best:

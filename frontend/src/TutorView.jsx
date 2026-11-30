@@ -5,8 +5,7 @@ import { PageHeader, Guide, useGuide } from './ui';
 import { formatGloss } from './Gloss';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
-// [id sent as `model`, label]; the Jais ones run on the home PC (local-llm.md)
-const MODELS = [['gemini', 'Gemini'], ['jais-3-36b', 'Jais 3 36B'], ['jais-3-7b', 'Jais 3 7B']];
+// The model dropdown comes from /api/tutor/models: Gemini, plus the home PC's models.ini names (local-llm.md)
 const MODEL_KEY = 'tutorModel';
 
 const IconButton = ({ label, onClick, disabled, children }) => (
@@ -89,6 +88,7 @@ const TutorView = ({ onReply, onViewSentence }) => {
   const [model, setModel] = useState(() => {
     try { return localStorage.getItem(MODEL_KEY) || 'gemini'; } catch { return 'gemini'; }
   });
+  const [models, setModels] = useState(null); // null until /api/tutor/models answers
   const chatRef = useRef(0); // responses from an abandoned chat are dropped
   const endRef = useRef(null);
 
@@ -129,6 +129,14 @@ const TutorView = ({ onReply, onViewSentence }) => {
   }, [chatId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    fetch(`${API_BASE}/api/tutor/models`).then(res => res.json()).then(list => {
+      setModels(list);
+      // the saved choice isn't on offer (home PC off): use Gemini for now, but keep the choice for next time
+      setModel(m => list.includes(m) ? m : 'gemini');
+    }).catch(() => setModels(['gemini']));
+  }, []);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, waiting, error]);
 
@@ -163,7 +171,7 @@ const TutorView = ({ onReply, onViewSentence }) => {
       <PageHeader title="Tutor" tagline="Conversation at your level." onGuide={guide.show}>
         <select value={model} aria-label="Model" title="Model" className="field w-auto px-3 text-[14px]"
                 onChange={(e) => { setModel(e.target.value); try { localStorage.setItem(MODEL_KEY, e.target.value); } catch {} }}>
-          {MODELS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          {(models ?? [model]).map(id => <option key={id} value={id}>{id === 'gemini' ? 'Gemini' : id}</option>)}
         </select>
         <button type="button" onClick={() => setChatId(id => id + 1)} className="btn-ink"><SquarePen className="w-4 h-4" />New chat</button>
       </PageHeader>
