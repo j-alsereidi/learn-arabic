@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogIn, LogOut, Loader, MessageSquare, X } from 'lucide-react';
+import { Loader, MessageSquare, X } from 'lucide-react';
 import logo from './logo.png';
 import { useFocusTrap } from './ui';
-import { authError, currentUser, phoneCode, resetPassword, signInWithEmail, signInWithGoogle, signOut, unlinkPhone } from './auth';
+import { authError, currentUser, phoneCode, resetPassword, signInWithEmail, signInWithGoogle, unlinkPhone } from './auth';
 
 const GoogleLogo = () => (
   <svg viewBox="0 0 48 48" className="w-5 h-5" aria-hidden="true">
@@ -85,20 +85,12 @@ export const SignInDialog = ({ onClose }) => {
   );
 };
 
-// For guests, in place of the account button
-export const SignInButton = ({ onClick, compact = false }) => (
-  <button onClick={onClick} aria-label="Sign in" className={compact ? 'icon-btn' : 'btn-ink'}>
-    <LogIn className="w-4 h-4" />
-    {!compact && <span className="md:max-lg:sr-only">Sign in</span>}
-  </button>
-);
-
-const Avatar = ({ user, size = 'w-8 h-8' }) => user.photo
+export const Avatar = ({ user, size = 'w-8 h-8' }) => user.photo
   ? <img src={user.photo} alt="" referrerPolicy="no-referrer" className={`${size} rounded-md`} />
   : <span className={`${size} rounded-md bg-slab text-on-slab grid place-items-center text-sm font-semibold`}>{(user.name || user.email || '?')[0].toUpperCase()}</span>;
 
 // Texting sentences to the Library: link a phone by texting a code to the Twilio number
-const SmsSetting = ({ user, onUser }) => {
+export const SmsSetting = ({ user, onUser }) => {
   const [pending, setPending] = useState(null); // {code, number, minutes}
   useEffect(() => {  // wait for the text to arrive
     if (!pending) return undefined;
@@ -131,46 +123,6 @@ const SmsSetting = ({ user, onUser }) => {
         <button onClick={async () => setPending(await phoneCode())} className="btn-ghost -ml-4 text-[14px]">
           <MessageSquare className="w-4 h-4" />Link a phone
         </button>
-      )}
-    </div>
-  );
-};
-
-// The account button and its settings panel. up: the panel opens above the button, else below (the masthead).
-// side: the panel opens to the right of the button (the side rail)
-export const AccountMenu = ({ user, onUser, up = true, side = false }) => {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    const esc = (e) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen(o => !o)} aria-label="Account" aria-expanded={open} title={user.name || user.email}
-              className="grid place-items-center w-11 h-11 rounded-md hover:bg-raised transition-colors">
-        <Avatar user={user} />
-      </button>
-      {open && (
-        <div className={`absolute z-50 w-72 pop overflow-hidden anim-rise ${side ? 'left-full ml-3 bottom-0' : up ? 'bottom-full mb-2 left-0' : 'top-full mt-2 right-0'}`}>
-          <div className="px-4 py-3 flex items-center gap-3">
-            <Avatar user={user} size="w-10 h-10" />
-            <div className="min-w-0">
-              {user.name && <div className="text-sm font-semibold text-ink truncate">{user.name}</div>}
-              <div className="text-xs text-muted truncate">{user.email}</div>
-            </div>
-          </div>
-          {user.twilio_number && <SmsSetting user={user} onUser={onUser} />}
-          <button onClick={async () => { await signOut(); window.location.reload(); }}
-                  className="w-full flex items-center gap-3 px-4 min-h-[48px] border-t border-line text-sm text-body hover:text-ink hover:bg-raised">
-            <LogOut className="w-4 h-4" />Sign out
-          </button>
-        </div>
       )}
     </div>
   );

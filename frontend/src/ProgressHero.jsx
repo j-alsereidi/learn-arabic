@@ -97,7 +97,7 @@ const ProgressHero = ({ states, occ, onCalibrate, stacked = false }) => {
         <div>
           {/* The age ruler is also the control: an invisible range input covers it */}
           <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-5 gap-y-2">
-            <div className="vocabulary-ruler relative h-14 flex-1 min-w-[240px] mx-3" style={{ touchAction: 'none' }}>
+            <div className="vocabulary-ruler group/ruler relative h-14 flex-1 min-w-[240px] mx-3" style={{ touchAction: 'none' }}>
               <div className="absolute inset-x-0 top-5 h-1 bg-line" />
               <div className={`absolute left-0 top-5 h-1 bg-ink ${trying === null ? 'transition-all duration-300' : ''}`} style={{ width: `${x}%` }} />
               {[2, 4, 6, 8, 10, 13, 18].map(a => (
@@ -105,12 +105,12 @@ const ProgressHero = ({ states, occ, onCalibrate, stacked = false }) => {
                   <i className="absolute left-1/2 -top-2 w-px h-2 bg-muted" />{a}
                 </span>
               ))}
-              <div className={`absolute top-3 w-5 h-5 -ml-3 bg-signal pointer-events-none ${trying === null ? 'transition-all duration-300' : ''}`} style={{ left: `${x}%` }} />
+              <div className={`absolute top-3 w-5 h-5 -ml-3 bg-signal pointer-events-none group-hover/ruler:scale-125 ${trying === null ? 'transition-all duration-300' : 'transition-transform'}`} style={{ left: `${x}%` }} />
               <input type="range" min="0" max="1000" step="1" value={Math.round(x * 10)} aria-label="Try another vocabulary size"
                      onChange={(e) => tryCount(wordsFor(ageAt(+e.target.value / 10), model.n))}
                      className="absolute inset-y-0 -inset-x-3 w-[calc(100%+24px)] !h-full m-0 opacity-0 cursor-ew-resize" />
             </div>
-            <div className={`vocabulary-reset flex items-center gap-2 ${trying === null ? `invisible ${stacked ? '!absolute' : ''}` : ''}`}>
+            <div className={`vocabulary-reset flex items-center gap-2 ${stacked ? 'is-stacked' : ''} ${trying === null ? 'invisible' : ''}`}>
               <input type="number" min="0" max={model.n} value={typed} aria-label="Words known"
                      onChange={(e) => { setTyped(e.target.value); if (e.target.value !== '') setTrying(Math.max(0, Math.min(model.n, Math.round(+e.target.value)))); }}
                      className="field w-24 py-2 tabular-nums " />

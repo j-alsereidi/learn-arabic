@@ -1,9 +1,18 @@
-/* Arabic words on the page, coloured by what you know (the popups live in content.js's shadow DOM) */
-.fsr-w { cursor: pointer; border-radius: 3px; transition: background-color .1s; }
-.fsr-w.fsr-k { color: #16a34a !important; }
-.fsr-w.fsr-l { color: #d97706 !important; }
-.fsr-w.fsr-u { color: #dc2626 !important; }
-.fsr-w:hover { background-color: rgba(99, 102, 241, .14) !important; }
-.fsr-w.fsr-sel { background-color: rgba(99, 102, 241, .3) !important; }
-.fsr-w.fsr-focus { outline: 2px solid #6366f1 !important; outline-offset: 1px; background-color: rgba(99, 102, 241, .18) !important; }
+/* Arabic words on the page, coloured by what you know, in the website's colours: known green (the review
+   calendar's), learning biro blue, unknown Calibrate's red. The popups live in content.js's shadow DOM. */
+.fsr-w { cursor: pointer; border-radius: 3px; transition: background-color .15s; }
+.fsr-w.fsr-k { color: #2f9e5b !important; }
+.fsr-w.fsr-l { color: #1a4be0 !important; }
+.fsr-w.fsr-u { color: #d63b2f !important; }
+.fsr-w:hover { background-color: rgba(26, 75, 224, .1) !important; }
+.fsr-w.fsr-sel { background-color: rgba(26, 75, 224, .22) !important; }
+.fsr-w.fsr-focus { outline: 2px solid #1a4be0 !important; outline-offset: 1px; background-color: rgba(26, 75, 224, .14) !important; }
+@media (prefers-color-scheme: dark) {
+  .fsr-w.fsr-k { color: #6fd696 !important; }
+  .fsr-w.fsr-l { color: #7c98ff !important; }
+  .fsr-w.fsr-u { color: #ff7a6b !important; }
+  .fsr-w:hover { background-color: rgba(124, 152, 255, .14) !important; }
+  .fsr-w.fsr-sel { background-color: rgba(124, 152, 255, .28) !important; }
+  .fsr-w.fsr-focus { outline-color: #7c98ff !important; background-color: rgba(124, 152, 255, .18) !important; }
+}
 html.fsr-dragging, html.fsr-dragging * { user-select: none !important; cursor: pointer !important; }

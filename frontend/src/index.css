@@ -11,7 +11,9 @@
   --signal: 26 75 224; --on-signal: 255 255 255; --danger: 180 35 24; --miss: 214 59 47;
   --slab: 17 17 17; --on-slab: 255 255 255; --slab-signal: 138 164 255;
   --overlay: 17 17 17; --shadow: 17 17 17; --focus: 26 75 224;
+  --card-shadow: 0 1px 2px rgb(17 17 17 / .04), 0 10px 28px -14px rgb(17 17 17 / .14);
   --ease: cubic-bezier(.2, .7, .2, 1);
+  --font-ui: Manrope; --font-ar: Amiri;
   --ground: radial-gradient(120% 90% at 0% 0%, #eef2fd 0%, #f6f7fa 55%, #f4f4f4 100%);
   --callig-blend: multiply; --callig-filter: brightness(.52) contrast(25); --callig-opacity: .1;
   --map-known: #111111; --map-unknown: #e4e6ec; --map-outline: #ffffff; --map-focus: #1a4be0;
@@ -25,6 +27,7 @@
   --signal: 124 152 255; --on-signal: 8 16 48; --danger: 255 138 122; --miss: 255 122 107;
   --slab: 27 31 46; --on-slab: 245 245 243; --slab-signal: 138 164 255;
   --overlay: 0 0 0; --shadow: 0 0 0; --focus: 124 152 255;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 12px 32px -14px rgb(0 0 0 / .6);
   --ground: radial-gradient(120% 90% at 0% 0%, #1b2140 0%, #161719 60%, #141414 100%);
   --callig-blend: screen; --callig-filter: brightness(.52) contrast(25) invert(1); --callig-opacity: .1;
   --map-known: #f5f5f3; --map-unknown: #2c2e35; --map-outline: #111111; --map-focus: #7c98ff;
@@ -60,6 +63,8 @@
   .nav-tab:hover { color: rgb(var(--ink)); }
   .nav-tab[aria-current="page"] { background: rgb(var(--paper)); color: rgb(var(--ink)); font-weight: 500; box-shadow: 0 1px 2px rgb(var(--shadow) / .08), 0 0 0 1px rgb(var(--line)); }
   .font-arabic { font-family: theme('fontFamily.arabic'); letter-spacing: normal; }
+  /* your Tutor messages: the interface font, Arabic letters in the Arabic font */
+  .font-chat { font-family: var(--font-ui), var(--font-ar), sans-serif; }
   .font-ruqaa { font-family: theme('fontFamily.ruqaa'); letter-spacing: normal; }
   /* small labels: mono, sentence case (no all-caps labels) */
   .eyebrow { @apply font-mono text-[13px] font-normal text-muted; letter-spacing: 0; }
@@ -68,7 +73,7 @@
   .t-h1 { @apply display leading-[1.04] text-[clamp(30px,1.72vw+23.3px,48px)]; }
   .t-h2 { @apply display leading-[1.08] text-[clamp(24px,.76vw+21px,32px)]; }
   .t-h3 { @apply display leading-[1.15] text-[clamp(20px,.38vw+18.5px,24px)]; letter-spacing: -0.02em; }
-  .panel { @apply bg-paper border border-line rounded-xl; }
+  .panel { @apply bg-paper border border-line rounded-xl; box-shadow: var(--card-shadow); }
   .field { @apply w-full min-h-[44px] bg-paper border border-line rounded-md px-4 py-2 text-ink outline-none transition-[border-color,box-shadow] duration-200 focus:border-signal focus:shadow-[0_0_0_3px_rgb(var(--signal)/.14)]; }
   /* buttons (tonal): step up on hover, press on click */
   .btn { @apply inline-flex items-center justify-center gap-2 whitespace-nowrap min-h-[44px] min-w-[44px] px-5 rounded-md text-[15px] font-medium transition-[background-color,color,transform,box-shadow] duration-200 ease-out hover:-translate-y-px active:translate-y-0 active:scale-[.98] disabled:opacity-40 disabled:hover:translate-y-0; }
@@ -91,7 +96,7 @@
   .field-label { @apply block text-[14px] font-medium text-body mb-2; }
   .tutor-view { height: calc(100dvh - 11rem - env(safe-area-inset-bottom, 0px)); min-height: 26rem; }
   .vocabulary-ruler:focus-within { outline: 2px solid rgb(var(--focus)); outline-offset: 8px; border-radius: 6px; }
-  .vocabulary-reset.invisible { position: absolute; }
+  .vocabulary-reset.invisible:not(.is-stacked) { position: absolute; }
   .library-collection table { min-width: 640px; }
   .sentence-editor-content { display: flex; flex-direction: column; }
   @media (min-width: 768px) { .tutor-view { height: 100dvh; } }
@@ -115,6 +120,109 @@ html { scroll-padding-top: 80px; }
 .callig { position: absolute; pointer-events: none; background: url('./assets/calligraphy.png') center / cover no-repeat;
   mix-blend-mode: var(--callig-blend); filter: var(--callig-filter); opacity: var(--callig-opacity); }
 .lit-ground { background: var(--ground); }
+
+/* The dictionary popup (Gloss.jsx): fixed over everything, a dark ink card with a caret pointing at the word */
+.word-pop { position: fixed; z-index: 95; pointer-events: none; animation: word-pop .16s var(--ease) both; }
+.word-pop.is-below { animation-name: word-pop-below; }
+.word-pop::after { content: ''; position: absolute; left: var(--arrow); width: 12px; height: 12px; margin-left: -6px;
+  background: rgb(var(--slab)); transform: rotate(45deg); border-radius: 2px; }
+.word-pop.is-above::after { bottom: -5px; }
+.word-pop.is-below::after { top: -5px; }
+@keyframes word-pop { from { opacity: 0; transform: translateY(4px); } }
+@keyframes word-pop-below { from { opacity: 0; transform: translateY(-4px); } }
+.word-card { position: relative; z-index: 1; min-width: 180px; max-width: 300px; padding: 10px 16px 12px; border-radius: 12px;
+  background: rgb(var(--slab)); color: rgb(var(--on-slab)); text-align: left; white-space: normal;
+  box-shadow: 0 18px 40px -12px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .06) inset; }
+.word-card-rank { font: 500 12px/1 theme('fontFamily.mono'); color: rgb(var(--slab-signal)); padding-top: 14px; letter-spacing: .02em; }
+.word-card .note { display: flex; align-items: center; gap: 6px; font-size: 13px; color: rgb(var(--on-slab) / .8); }
+
+/* The profile pill (ProfilePill.jsx): the size of the rail's tabs, frosted glass tinted with the profile picture's
+   hue (--pill-h, --pill-s); lightness is fixed per theme so the name always reads. The picture sits inside its left end. */
+.profile-pill { --pill: var(--pill-h) var(--pill-s); --tint: .34; --pill-l: 92%; --pill-glow-l: 60%;
+  display: flex; align-items: center; gap: 12px; border-radius: 12px; font-weight: 500;
+  background: radial-gradient(120% 160% at 0% 50%, hsl(var(--pill) var(--pill-glow-l) / var(--tint)), transparent 75%), hsl(var(--pill) var(--pill-l) / .5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
+  transition: background-color .2s var(--ease), --tint .2s var(--ease), filter .2s var(--ease); }
+.profile-pill:hover { --tint: .55; filter: saturate(1.15); }
+.profile-pill:active { filter: saturate(1.15) brightness(.97); }
+.profile-pill.is-active { --tint: .7; }
+.profile-pill.is-wide { width: 100%; height: 44px; padding: 0 12px 0 6px; font-size: 15px; }
+.profile-pill.is-rail { flex-direction: column; justify-content: center; gap: 4px; width: 64px; height: 60px; font-size: 11px; }
+.profile-pill.is-bar { justify-content: center; width: 44px; height: 44px; }
+.profile-pill .pill-name { color: hsl(var(--pill) 22%); }
+.pill-ink-bg { background: hsl(var(--pill-h, 268) var(--pill-s, 55%) 46%); color: #fff; }
+:root[data-theme="dark"] .profile-pill { --pill-l: 18%; --pill-glow-l: 45%; }
+:root[data-theme="dark"] .profile-pill .pill-name { color: hsl(var(--pill) 94%); }
+@property --tint { syntax: '<number>'; inherits: true; initial-value: .34; }
+@property --pill-l { syntax: '<percentage>'; inherits: true; initial-value: 92%; }
+@property --pill-glow-l { syntax: '<percentage>'; inherits: true; initial-value: 60%; }
+
+/* The background photograph (Profile page): laid behind the open tool and washed with the paper colour, so the
+   page titles on it still read; the panels turn to frosted glass over it. */
+html[data-bg] .app-ground { --wash: rgb(var(--paper) / .58); background: linear-gradient(var(--wash), var(--wash)), var(--app-bg) center / cover fixed; }
+@property --wash { syntax: '<color>'; inherits: false; initial-value: transparent; }
+html[data-bg] .app-ground .app-main { background: transparent; }
+/* Plain (Profile page, the default): a ground so faint the page reads flat at first glance; rough plaster in light
+   mode, the 1905-15 wallpaper in dark, fading out towards the window's edges (prefs.js sets --plain-light/-dark).
+   --main-c is the page colour under it (paper on phones, the surface wash from md up), registered so it fades
+   when the theme switches. */
+html:not([data-bg]) .app-ground .app-main { --main-c: rgb(var(--paper)); background: var(--plain-light, none), var(--main-c); }
+html[data-theme="dark"]:not([data-bg]) .app-ground .app-main {
+  background: radial-gradient(ellipse 80% 75% at 50% 40%, transparent 30%, var(--main-c) 100%), var(--plain-dark, none), var(--main-c); }
+@media (min-width: 768px) { html:not([data-bg]) .app-ground .app-main { --main-c: color-mix(in srgb, rgb(var(--surface)) 60%, rgb(var(--paper))); } }
+@property --main-c { syntax: '<color>'; inherits: false; initial-value: transparent; }
+html[data-bg] .app-ground .app-main .panel { background: rgb(var(--paper) / .82); -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
+
+/* ---------- The Profile page (ProfileView.jsx) ---------- */
+/* Hero: the dark slab with the calligraphy, lit from the left in your picture's hue */
+.profile-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 20px; box-shadow: var(--card-shadow); background: rgb(var(--slab)); color: rgb(var(--on-slab)); }
+.profile-hero-glow { position: absolute; inset: -30% auto auto -15%; width: 70%; aspect-ratio: 1; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, hsl(var(--pill-h, 226) var(--pill-s, 60%) 55% / .42), transparent); filter: blur(10px); }
+.profile-ribbon { -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent); }
+/* Milestones: a track of dots; reached ones in ink, the next in the signal colour */
+.milestones { position: relative; }
+.milestones::before { content: ''; position: absolute; top: 15px; left: 16px; right: 16px; height: 2px; background: rgb(var(--line)); }
+.milestone { position: relative; padding-bottom: 8px; }
+.milestone-dot { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px;
+  background: rgb(var(--paper)); border: 2px solid rgb(var(--line)); color: rgb(var(--paper)); }
+.milestone.is-done .milestone-dot { background: rgb(var(--ink)); border-color: rgb(var(--ink)); }
+.milestone.is-next .milestone-dot { background: rgb(var(--signal)); border-color: rgb(var(--signal)); color: rgb(var(--on-signal));
+  box-shadow: 0 0 0 6px rgb(var(--signal) / .14); }
+.milestone.is-ahead b { color: rgb(var(--muted)); }
+@media (max-width: 639px) { .milestones::before { display: none; } .milestone { padding-bottom: 20px; } }
+/* Rhythm: big numbers in tiles, one in the signal colour */
+.profile-tile { cursor: default; display: flex; flex-direction: column; justify-content: flex-end; min-height: 150px; padding: 18px 20px; border-radius: 14px;
+  background: rgb(var(--surface)); color: rgb(var(--muted)); font-size: 14px; line-height: 1.35; }
+.profile-tile svg { margin-bottom: auto; }
+.profile-num { display: block; font-size: clamp(44px, 4vw, 64px); line-height: .95; font-weight: 500; letter-spacing: -0.05em; color: rgb(var(--ink)); font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+.profile-tile-signal { background: rgb(var(--signal)); color: rgb(var(--on-signal) / .8); }
+.profile-tile-signal .profile-num { color: rgb(var(--on-signal)); }
+.profile-weeks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(10px, 1fr); gap: 4px;
+  overflow-x: auto; padding: 2px; direction: rtl; }  /* rtl: a screen too narrow for the year keeps its latest weeks */
+.profile-weeks i { display: block; aspect-ratio: 1; border-radius: 3px; direction: ltr; }
+/* Choices (theme, background, fonts): a card that lifts, the picked one ringed in the signal colour */
+.choice { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: rgb(var(--paper));
+  border: 1px solid rgb(var(--line)); text-align: left; }
+.choice.is-selected { border-color: rgb(var(--signal)); box-shadow: 0 0 0 3px rgb(var(--signal) / .16); }
+.choice-label { display: flex; align-items: center; gap: 8px; padding: 10px 14px 12px; font-size: 14px; font-weight: 500; color: rgb(var(--ink)); }
+.choice-check { position: absolute; bottom: 10px; right: 10px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px;
+  background: rgb(var(--signal)); color: rgb(var(--on-signal)); box-shadow: 0 2px 8px rgb(var(--shadow) / .25); }
+.choice-photo { display: block; aspect-ratio: 16 / 10; overflow: hidden; background: rgb(var(--surface)); }
+.choice-photo img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease); }
+.choice:hover .choice-photo img { transform: scale(1.03); }
+.choice-paper { display: block; width: 100%; height: 100%; background: linear-gradient(135deg, rgb(var(--paper)) 0 50%, rgb(var(--surface)) 50%); }
+.mini-app { display: flex; gap: 6px; height: 92px; margin: 10px 10px 0; padding: 8px; border-radius: 10px; background: #f4f4f4; border: 1px solid #e4e4e4; }
+.mini-app.is-dark { background: #1e1e1e; border-color: #303030; }
+.mini-rail { width: 18%; border-radius: 6px; background: #ffffff; }
+.mini-app.is-dark .mini-rail { background: #111111; }
+.mini-main { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.mini-title { width: 45%; height: 8px; border-radius: 4px; background: #111111; }
+.mini-app.is-dark .mini-title { background: #f5f5f3; }
+.mini-panels { flex: 1; display: grid; grid-template-columns: 1.6fr 1fr; gap: 6px; }
+.mini-panels i { border-radius: 6px; background: #ffffff; box-shadow: inset 0 0 0 1px #e4e4e4; }
+.mini-panels i:first-child { background: linear-gradient(#1a4be0, #1a4be0) 10px 10px / 40% 6px no-repeat, #ffffff; }
+.mini-app.is-dark .mini-panels i { background: #111111; box-shadow: inset 0 0 0 1px #303030; }
+.mini-app.is-dark .mini-panels i:first-child { background: linear-gradient(#7c98ff, #7c98ff) 10px 10px / 40% 6px no-repeat, #111111; }
 
 /* Legends: a round swatch and a small caption, sentence case */
 .state-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; font: 400 13px/1.5 theme('fontFamily.mono'); color: rgb(var(--muted)); }
@@ -202,6 +310,16 @@ html[data-motion="paused"] .demo [class*="demo-"], html[data-motion="paused"] .l
 @keyframes type { 0% { max-width: 0; } 30%, 100% { max-width: 100%; } }
 .demo-under { background: linear-gradient(rgb(var(--signal)), rgb(var(--signal))) 0 100% / 0 2px no-repeat; animation-name: under; }
 @keyframes under { 0%, 36% { background-size: 0 2px; } 44%, 92% { background-size: 100% 2px; } 100% { background-size: 0 2px; } }
+
+/* Switching light and dark (theme.js): the cards and everything in them settle in 110ms, the page around them in 200ms.
+   Text outside the cards moves with the surface it sits on, so it never fades into it halfway. Gradients can't fade,
+   so their theme colours are registered properties (--wash, --pill-l, --pill-glow-l) that can. */
+html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
+  transition-property: background-color, color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke, --wash, --main-c, --pill-l, --pill-glow-l !important;
+  transition-duration: .2s !important; transition-timing-function: ease-out !important; transition-delay: 0s !important; }
+html.theme-switching .panel, html.theme-switching .panel *, html.theme-switching .panel::before, html.theme-switching .panel::after,
+html.theme-switching .panel *::before, html.theme-switching .panel *::after, html.theme-switching .profile-hero, html.theme-switching .profile-hero *,
+html.theme-switching .profile-hero *::before, html.theme-switching .profile-hero *::after { transition-duration: .11s !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }

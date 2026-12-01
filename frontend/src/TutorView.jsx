@@ -7,6 +7,10 @@ import { formatGloss } from './Gloss';
 const API_BASE = process.env.REACT_APP_API_URL || '';
 // The model dropdown comes from /api/tutor/models: Gemini, plus the home PC's models.ini names (local-llm.md)
 const MODEL_KEY = 'tutorModel';
+// Your messages are in the interface font, as in the Tutor guide; Arabic letters fall back to the Arabic font (the
+// interface fonts have none), set larger so they read at the same size as the Latin
+const ARABIC = /[؀-ۿ]/;
+const chatSize = (text) => ARABIC.test(text) ? 'text-[22px] leading-relaxed' : 'text-[16px] leading-relaxed';
 
 const IconButton = ({ label, onClick, disabled, children }) => (
   <button
@@ -182,12 +186,11 @@ const TutorView = ({ onReply, onViewSentence }) => {
       <div className="w-full max-w-[860px] mx-auto flex-1 min-h-0 flex flex-col">
       {scenario && <p className="lg:hidden pt-4 text-[16px] leading-relaxed text-body flex gap-3 anim-fade"><span className="eyebrow shrink-0 pt-0.5">Scene</span>{scenario}</p>}
 
-      {messages.some(m => m.role === 'tutor') && <div className="state-legend pt-3"><span><i className="legend-swatch bg-ink" aria-hidden="true" />Known word</span><span><i className="legend-swatch bg-signal" aria-hidden="true" />Unknown word · tap to switch</span></div>}
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-6 pt-6 pb-5 pr-2">
         {messages.map((m, i) => m.role === 'tutor'
           ? <TutorMessage key={i} message={m} known={known} onToggle={toggleKnown} onViewSentence={onViewSentence} />
           : (
-            <div key={i} dir="auto" className="self-end max-w-[90%] break-words bg-slab text-on-slab font-arabic text-[22px] rounded-lg rounded-se-none px-5 py-3 anim-rise">
+            <div key={i} dir="auto" className={`self-end max-w-[90%] break-words bg-slab text-on-slab font-chat ${chatSize(m.text)} rounded-lg rounded-se-none px-5 py-3 anim-rise`}>
               {m.text}
             </div>
           )
@@ -223,7 +226,7 @@ const TutorView = ({ onReply, onViewSentence }) => {
           dir="auto"
           placeholder="Write in English or Arabic…"
           aria-label="Message your tutor"
-          className="field flex-1 min-w-0 px-4 py-3 font-arabic text-[22px] leading-relaxed placeholder:font-sans placeholder:text-[16px]"
+          className={`field flex-1 min-w-0 px-4 py-3 font-chat ${chatSize(input)} placeholder:text-[16px]`}
         />
         <button
           type="submit"
@@ -247,11 +250,11 @@ const TutorView = ({ onReply, onViewSentence }) => {
             return (
               <li key={l.lemma_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 border-b border-line">
                 <span className="min-w-0">
-                  <span className={`block font-arabic text-[20px] leading-[1.6] ${k ? 'text-ink' : 'text-signal'}`} dir="rtl" lang="ar">{l.plaintext}</span>
+                  <span className={`block font-arabic text-[20px] leading-[1.6] ${k ? 'text-ink' : 'text-miss'}`} dir="rtl" lang="ar">{l.plaintext}</span>
                   <span className="block text-[13px] text-muted truncate">{formatGloss(l.translation) || 'No translation'}</span>
                 </span>
                 <button type="button" onClick={() => toggleKnown(l.lemma_id, k)} aria-pressed={k}
-                        className={`btn min-h-[36px] px-3 text-[13px] ${k ? 'bg-ink/[.06] text-body' : 'bg-signal/10 text-signal'}`}>{k ? 'Known' : 'Mark known'}</button>
+                        className={`btn min-h-[36px] px-3 text-[13px] ${k ? 'bg-ink/[.06] text-body' : 'bg-miss/10 text-miss'}`}>{k ? 'Known' : 'Mark known'}</button>
               </li>
             );
           })}

@@ -16,12 +16,11 @@ import {
   CopyPlus,
   HelpCircle,
   Search,
-  Link as LinkIcon,
   BookPlus,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
-import Gloss, { formatGloss } from './Gloss';
+import { formatGloss, Popup, WordCard } from './Gloss';
 import { PageHeader, Guide, useGuide } from './ui';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
@@ -44,20 +43,7 @@ const KnownBadge = ({ known }) => (
 
 // --- Components ---
 
-const Tooltip = ({ children, content }) => {
-  const [isVisible, setIsVisible] = useState(false);
-  return (
-    <div className="relative inline-block" onMouseEnter={() => setIsVisible(true)} onMouseLeave={() => setIsVisible(false)}
-         onFocus={() => setIsVisible(true)} onBlur={() => setIsVisible(false)}>
-      {children}
-      {isVisible && (
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 pop text-ink text-xs whitespace-nowrap z-50 anim-rise pointer-events-none">
-          {content}
-        </div>
-      )}
-    </div>
-  );
-};
+const Tooltip = ({ children, content }) => <Popup content={content}>{children}</Popup>;
 
 const TableRow = ({ data, columns, onClick, isActive, className = "", rowRef }) => (
   <tr
@@ -196,6 +182,10 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
     const lemma = lemmaOf(word);
     return matches(word.plaintext, lemma?.plaintext, word.translation, formatGloss(lemma?.translation), word.lemma_id);
   });
+
+  // Save is live only once the open card differs from what's stored (its text, translation or target word)
+  const cardChanged = !!selectedSentence && ((isEditingSentence && editingSentenceText !== selectedSentence.plaintext)
+    || (translationInput ?? '') !== (selectedSentence.translation ?? '') || pendingTarget !== (selectedSentence.target_lemma_id ?? null));
 
   const sentenceTokens = selectedSentence
     ? selectedSentence.plaintext.split(' ').map((token, index) => {
@@ -364,7 +354,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
       if (e.key === 'Escape' && deleteConfirmSentence) return setDeleteConfirmSentence(false);
       if (e.key === 'Delete' && selectedSentenceId && !isEditingSentence) { e.preventDefault(); return handleDeleteSentenceClick(); }
       if (selectedSentence && !isEditingSentence && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return cycleTarget(e.key === 'ArrowLeft' ? 1 : -1); }
-      if (selectedSentence && !isEditingSentence && e.key === 'Enter' && !e.target.closest?.('button')) { e.preventDefault(); return handleUpdateSentence(); }
+      if (selectedSentence && !isEditingSentence && e.key === 'Enter' && !e.target.closest?.('button')) { e.preventDefault(); return cardChanged && handleUpdateSentence(); }
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       e.preventDefault();
       const step = (ids, at) => {
@@ -889,37 +879,15 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                 {sentenceTokens.map((token, idx) => {
                     const isFound = !!token.wordData;
 										const isAmbiguous = token.status === 'ambiguous';
-										const isLinked = token.status === 'linked';
 										const isTarget = pendingTarget != null && token.wordData?.lemma_id === pendingTarget;
+										const isUnknown = isFound && !lemmaOf(token.wordData)?.known;  // red, as everywhere a word you don't know yet is shown
 
 										return (
                     <Tooltip
                         key={idx}
-                        content={
-                        <div className="text-center min-w-20">
-														{isAmbiguous ? (
-														<div className="text-signal font-medium flex items-center justify-center gap-1">
-																<HelpCircle className="w-3 h-3" />
-																Ambiguous
-														</div>
-                            ) : isFound ? (
-                            <>
-																<div className="flex items-center justify-center gap-1 eyebrow text-[12px] mb-1">
-                                    {isLinked && <LinkIcon className="w-3 h-3 text-muted" />}
-                                    {token.status === 'inferred' && "Inferred"}
-                                    {token.status === 'exact' && ""}
-                                </div> {/*Div added for inferred/exact label*/}
-                                <div className="font-arabic text-lg text-ink mb-1">{lemmaOf(token.wordData)?.plaintext || "No Lemma"}</div>
-                                <Gloss text={lemmaOf(token.wordData)?.translation} />
-                            </>
-                            ) : (
-                            <div className="text-signal font-medium flex items-center justify-center gap-1">
-                                <AlertCircle className="w-3 h-3" />
-                                Not found
-                            </div>
-                            )}
-                        </div>
-                        }
+                        content={isAmbiguous || !isFound
+                          ? <div className="word-card"><span className="note">{isAmbiguous ? <><HelpCircle className="w-4 h-4" />Ambiguous: pick its word</> : <><AlertCircle className="w-4 h-4" />Not in the dictionary</>}</span></div>
+                          : <WordCard arabic={lemmaOf(token.wordData)?.plaintext} gloss={lemmaOf(token.wordData)?.translation} rank={lemmaOf(token.wordData)?.lemma_id} />}
                     >
                         <span
                         role="button" tabIndex={0}
@@ -931,8 +899,8 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
 													`
                             inline-block min-w-11 text-center px-2 py-1 rounded transition-colors duration-200 relative border-b-2
                             ${isFound
-                            ? `cursor-pointer hover:bg-raised ${highlightedWordId === token.wordData?.word_id ? 'bg-raised border-ink' : isTarget ? 'text-signal border-signal' : 'border-line'}`
-                            : 'cursor-pointer text-signal border-dashed border-signal hover:bg-signal/10'
+                            ? `cursor-pointer hover:bg-raised ${isUnknown ? 'text-miss' : ''} ${highlightedWordId === token.wordData?.word_id ? 'bg-raised border-ink' : isTarget ? 'border-miss' : 'border-line'}`
+                            : 'cursor-pointer text-muted border-dashed border-muted hover:bg-raised'
                             }
                         	`
 
@@ -948,7 +916,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
           </div>
 
           {!isEditingSentence && !creating && <div className="state-legend mt-3">
-            {sentenceTokens.some(t => !t.wordData) && <span><i className="legend-swatch border-b-2 border-dashed border-signal" aria-hidden="true" />Dashed: word needs review</span>}
+            {sentenceTokens.some(t => !t.wordData) && <span><i className="legend-swatch border-b-2 border-dashed border-muted" aria-hidden="true" />Dashed: word needs review</span>}
           </div>}
           </div>
           <div className="flex justify-start">
@@ -978,7 +946,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                 <button
                     onClick={handleCreateSentence}
                     disabled={!editingSentenceText.trim()}
-                    className="btn-primary ml-auto px-5"
+                    className={`${editingSentenceText.trim() ? 'btn-primary' : 'btn-line'} ml-auto px-5`}
                 >
                     <BookPlus className="w-4 h-4" />
                     Create flashcard
@@ -1002,7 +970,8 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                         </button>
                         <button
                             onClick={handleUpdateSentence}
-                            className="btn-primary"
+                            disabled={!cardChanged}
+                            className={cardChanged ? 'btn-primary' : 'btn-line'}
                         >
                             <CheckCircle2 className="w-4 h-4" />
                             Confirm & Save
@@ -1034,7 +1003,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                           <div className="min-w-[160px] max-w-[240px] px-2 text-center leading-[1.1]">
                             {cur ? <>
                               <div className="flex items-baseline justify-center gap-2">
-                                <span className="font-arabic text-[22px] text-signal" dir="rtl">{cur.text}</span>
+                                <span className={`font-arabic text-[22px] ${cur.lemma?.known ? 'text-ink' : 'text-miss'}`} dir="rtl">{cur.text}</span>
                                 {cur.id < 1000000 && <span className="tabular-nums text-xs text-muted">#{cur.id}</span>}
                               </div>
                               <div className="text-xs text-muted truncate">{formatGloss(cur.lemma?.translation).split('; ')[0]}</div>
@@ -1066,7 +1035,8 @@ className="btn-line"
 
                         <button
                             onClick={handleUpdateSentence} // SAVE NOW OVERWRITES IN VIEW MODE
-                            className="btn-primary"
+                            disabled={!cardChanged}
+                            className={cardChanged ? 'btn-primary' : 'btn-line'}
                         >
                             <Save className="w-4 h-4" />
                             Save

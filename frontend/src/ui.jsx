@@ -105,7 +105,7 @@ const FlashcardsDemo = () => (
 const TutorDemo = () => (
   <div className="demo w-[320px] h-48 p-4 flex flex-col gap-3">
     <div className="demo-msg self-start relative bg-surface border border-line rounded-lg rounded-ss-none px-4 py-3" style={d(0)}>
-      <p className="font-arabic text-[22px] text-ink" dir="rtl" lang="ar">ماذا <span className="demo-word relative">تأكل<span className="demo-tap absolute left-1/2 top-1/2 -ml-4 -mt-4 w-8 h-8 rounded-full border-2 border-signal" /></span> في الصباح؟</p>
+      <p className="font-arabic text-[22px] text-ink" dir="rtl" lang="ar">ماذا <span className="demo-word relative text-miss">تأكل<span className="demo-tap absolute left-1/2 top-1/2 -ml-4 -mt-4 w-8 h-8 rounded-full border-2 border-signal" /></span> في الصباح؟</p>
     </div>
     <div className="demo-msg self-end bg-slab text-on-slab rounded-lg rounded-se-none px-4 py-2" style={d(0.9)}>
       <p className="text-[16px]">I usually eat bread</p>
@@ -188,7 +188,8 @@ export const GUIDES = {
 export const Guide = ({ id, open, close }) => {
   const { steps, done } = GUIDES[id];
   const [i, setI] = useState(0);
-  const primary = useRef(null), box = useRef(null);
+  const primary = useRef(null), box = useRef(null), touch = useRef(null);
+  const [drag, setDrag] = useState(0);  // phones: the step follows a sideways swipe, then turns over past 50px
   useFocusTrap(box, open);
   useEffect(() => { if (open) setI(0); }, [open]);
   useEffect(() => { if (open) primary.current?.focus({ preventScroll: true }); }, [open, i]);
@@ -200,17 +201,31 @@ export const Guide = ({ id, open, close }) => {
   }, [open, close]);
   if (!open) return null;
   const step = steps[i], last = i === steps.length - 1;
+  const swipe = {
+    onTouchStart: (e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, sideways: null }; },
+    onTouchMove: (e) => {
+      const t = touch.current; if (!t) return;
+      const dx = e.touches[0].clientX - t.x, dy = e.touches[0].clientY - t.y;
+      if (t.sideways === null && Math.hypot(dx, dy) > 8) t.sideways = Math.abs(dx) > Math.abs(dy);  // a scroll stays a scroll
+      if (t.sideways) setDrag((i === 0 && dx > 0) || (last && dx < 0) ? dx / 4 : dx);  // resists past the ends
+    },
+    onTouchEnd: () => {
+      const t = touch.current; touch.current = null;
+      if (t?.sideways && Math.abs(drag) > 50) setI(k => Math.min(steps.length - 1, Math.max(0, k + (drag < 0 ? 1 : -1))));
+      setDrag(0);
+    },
+  };
   return createPortal(
     // A centred dialog over the blurred page, rendered into <body> so no parent can hold it under the header. Keys pressed here stay here: the pages listen for Enter and arrows on the window.
     <div className="fixed inset-0 z-[60] grid place-items-center p-4 bg-overlay/40 backdrop-blur-md anim-fade"
          onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <section ref={box} role="dialog" aria-modal="true" aria-label="Guide" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') close(); }}
-               className="relative w-full max-w-[640px] max-h-[calc(100dvh-32px)] overflow-y-auto bg-paper rounded-lg shadow-pop anim-rise">
+      <section ref={box} role="dialog" aria-modal="true" aria-label="Guide" {...swipe} onTouchCancel={swipe.onTouchEnd} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') close(); }}
+               className="relative w-full max-w-[640px] max-h-[calc(100dvh-32px)] overflow-y-auto overflow-x-hidden touch-pan-y bg-paper rounded-lg shadow-pop anim-rise">
         <div className="absolute top-2 right-2 z-10 flex">
           <MotionToggle />
           <button type="button" onClick={close} aria-label="Close guide" title="Close" className="icon-btn"><X className="w-5 h-5" /></button>
         </div>
-        <div key={i} className="anim-fade">
+        <div key={i} className="anim-fade" style={{ transform: drag ? `translateX(${drag}px)` : undefined, transition: drag ? 'none' : 'transform .25s var(--ease)' }}>
           {step.demo || step.keys ? <div className="grid place-items-center min-h-[260px] sm:min-h-[340px] bg-raised/60 border-b border-line px-6 pt-14 pb-8">
             {step.demo
               ? <Demo kind={step.demo} className="[&>div]:max-[400px]:[zoom:.85] [&>div]:max-[360px]:[zoom:.72] [&>div]:sm:[zoom:1.6]" />

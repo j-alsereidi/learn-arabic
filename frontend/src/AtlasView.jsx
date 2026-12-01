@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { Search, Plus, Check, Copy, Pencil, X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize2, Loader, ChevronDown, BookPlus, WandSparkles, ListOrdered } from 'lucide-react';
-import Gloss, { formatGloss } from './Gloss';
-import ProgressHero from './ProgressHero';
+import { formatGloss, Popup, WordCard } from './Gloss';
 import { PageHeader, Guide, useGuide } from './ui';
 import { THEME_EVENT } from './theme';
 
@@ -14,20 +13,17 @@ const isTyping = (el) => el.closest?.('input, textarea, select, [contenteditable
 // A sentence's tokens with unknown words in the signal colour (the focused word underlined); with a dictionary, hovering
 // or focusing a word shows its lemma. onWord: choosing another unknown word focuses it (learning it makes the sentence readable).
 const Marked = ({ words, dictionary, onWord }) => words.map(([w, target, id, unknown], i) => {
-  const text = target ? <span className="text-signal border-b-2 border-signal">{w}</span>
-    : unknown && onWord ? <span role="button" tabIndex={0} className="inline-block min-w-11 text-center py-2 text-signal cursor-pointer underline-offset-4 hover:underline" onClick={(e) => { e.stopPropagation(); onWord(id); }}
+  const text = target ? <span className="text-miss border-b-2 border-miss">{w}</span>
+    : unknown && onWord ? <span role="button" tabIndex={0} className="inline-block min-w-11 text-center py-2 text-miss cursor-pointer underline-offset-4 hover:underline" onClick={(e) => { e.stopPropagation(); onWord(id); }}
                                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onWord(id); } }}>{w}</span>
     : w;
   const entry = dictionary && id && dictionary[id];
   return (
     <React.Fragment key={i}>{i > 0 && ' '}{entry ? (
-      <span tabIndex={unknown && onWord ? undefined : 0} className="relative group/w cursor-help rounded hover:bg-raised focus-within:bg-raised outline-none">
+      <Popup tabIndex={unknown && onWord ? undefined : 0} className="relative cursor-help rounded hover:bg-raised focus-within:bg-raised outline-none"
+             content={<WordCard arabic={entry[0]} gloss={entry[1]} rank={id} />}>
         {text}
-        <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1 z-20 hidden group-hover/w:block group-focus-within/w:block pop px-3 py-2 text-xs text-center" dir="ltr">
-          <span className="block font-arabic text-[22px] text-ink whitespace-nowrap" dir="rtl">{entry[0]}</span>
-          <Gloss text={entry[1]} />
-        </span>
-      </span>
+      </Popup>
     ) : text}</React.Fragment>
   );
 });
@@ -35,6 +31,7 @@ const Marked = ({ words, dictionary, onWord }) => words.map(([w, target, id, unk
 // ---- Heatmap: every lemma by rank, on a canvas with its own pan/zoom camera ----
 const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
   const wrap = useRef(null), canvas = useRef(null);
+  const probe = useRef(null);  // a hidden span carrying the map colours, so they fade with the card when the theme switches
   const cam = useRef({ s: 0, x: 0, y: 0 }), size = useRef({ w: 0, h: 0 });
   const pointers = useRef(new Map()), gesture = useRef(null), frame = useRef(0);
   const [tip, setTip] = useState(null);
@@ -53,9 +50,8 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
     const { w, h } = size.current, dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const ctx = cv.getContext('2d');
-    const theme = getComputedStyle(document.documentElement);
-    const knownColor = theme.getPropertyValue('--map-known').trim();
-    const unknownColor = theme.getPropertyValue('--map-unknown').trim();
+    const colours = getComputedStyle(probe.current);
+    const knownColor = colours.color, unknownColor = colours.backgroundColor;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     // Each word is a dot: one path per state, filled once (tens of thousands of arcs stay fast this way)
@@ -75,8 +71,8 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
     if (focus) {
       const i = focus - 1, cx = x + (i % COLS + 0.5) * s, cy = y + (Math.floor(i / COLS) + 0.5) * s, r = Math.max(s / 2 + 3, 8);
       const ring = () => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.stroke(); };
-      ctx.lineWidth = 5; ctx.strokeStyle = theme.getPropertyValue('--map-outline').trim(); ring();
-      ctx.lineWidth = 2.5; ctx.strokeStyle = theme.getPropertyValue('--map-focus').trim(); ring();
+      ctx.lineWidth = 5; ctx.strokeStyle = colours.borderTopColor; ring();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = colours.outlineColor; ring();
     }
   }, [states, focus, n, rows]);
   const redraw = useCallback(() => { cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(draw); }, [draw]);
@@ -88,10 +84,15 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
     clamp(); draw();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(redraw, [redraw]);
-  useEffect(() => {
-    window.addEventListener(THEME_EVENT, redraw);
-    return () => window.removeEventListener(THEME_EVENT, redraw);
-  }, [redraw]);
+  useEffect(() => {  // redraw every frame while the colours fade (index.css, html.theme-switching)
+    const follow = () => {
+      const end = performance.now() + 320;
+      const tick = () => { draw(); if (performance.now() < end) frame.current = requestAnimationFrame(tick); };
+      cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(tick);
+    };
+    window.addEventListener(THEME_EVENT, follow);
+    return () => window.removeEventListener(THEME_EVENT, follow);
+  }, [draw]);
   useEffect(() => {
     const ro = new ResizeObserver(() => {
       const w = wrap.current.clientWidth, h = wrap.current.clientHeight;
@@ -189,6 +190,8 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
 
   return (
     <div ref={wrap} className="relative h-[55vh] lg:h-[440px] xl:h-[500px] rounded-lg overflow-hidden bg-surface border border-line">
+      <span ref={probe} aria-hidden="true" className="absolute w-0 h-0 overflow-hidden pointer-events-none"
+            style={{ color: 'var(--map-known)', backgroundColor: 'var(--map-unknown)', borderTop: '0 solid var(--map-outline)', outline: '0 solid var(--map-focus)' }} />
       <canvas
         ref={canvas}
         className="block w-full h-full cursor-grab active:cursor-grabbing"
@@ -311,7 +314,6 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
   const guide = useGuide('atlas');
   const [summary, setSummary] = useState(null); // {states, ready, words}
   const [texts, setTexts] = useState(null);
-  const [occ, setOcc] = useState(null); // corpus frequency by rank, for the progress header
   const [focus, setFocus] = useState(null);  // highlighted on the map
   const [detailId, setDetailId] = useState(null);  // whose details load: held arrow keys only move `focus`
   const [centerOn, setCenterOn] = useState(null);
@@ -348,7 +350,6 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
   useEffect(() => {
     loadSummary();
     fetch(`${API_BASE}/api/atlas/lemmas`).then(r => r.text()).then(t => setTexts(t.split('|'))); // tooltips, loaded after first paint
-    fetch(`${API_BASE}/api/atlas/occurrences`).then(r => r.text()).then(t => setOcc(t.split(',').map(Number)));
   }, [loadSummary]);
   useEffect(() => { loadDetail(detailId); }, [detailId, loadDetail]);
 
@@ -507,8 +508,6 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
             <div className="flex-1 grid place-items-center py-16 text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>
           ) : !detail ? (
             <div className="lg:overflow-y-auto custom-scrollbar p-6 space-y-4 text-body leading-relaxed">
-              <ProgressHero states={summary?.states} occ={occ} onCalibrate={onCalibrate} stacked />
-              <hr className="border-line !my-6" />
               <h2 className="text-[28px] leading-[1.1] font-semibold tracking-tight text-ink">Welcome to your Arabic Language Atlas!</h2>
               <p>This heatmap updates as your Arabic vocabulary grows. Explore the entire Arabic lexicon, or {/* a span, not a <button>: buttons are always inline-block, so the phrase couldn't wrap like text; the padding makes a 44px target */}<span role="button" tabIndex={0} onClick={jumpToAuto}
                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpToAuto(); } }}
@@ -527,7 +526,7 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
                   <button onClick={() => setKnown(detail.lemma_id, true)}
                           className={`min-h-[44px] rounded-md text-sm font-medium border transition-colors ${detailKnown ? 'bg-slab border-slab text-on-slab' : 'border-line text-muted hover:text-ink hover:border-ink'}`}>Known</button>
                   <button onClick={() => setKnown(detail.lemma_id, false)}
-                          className={`min-h-[44px] rounded-md text-sm font-medium border transition-colors ${!detailKnown ? 'bg-signal/10 border-signal text-signal' : 'border-line text-muted hover:text-ink hover:border-ink'}`}>Unknown</button>
+                          className={`min-h-[44px] rounded-md text-sm font-medium border transition-colors ${!detailKnown ? 'bg-miss/10 border-miss text-miss' : 'border-line text-muted hover:text-ink hover:border-ink'}`}>Unknown</button>
                 </div>
                 <ul className="space-y-2 mb-5 text-ink text-[16px] list-[square] pl-5 marker:text-muted">
                   {glosses.map(g => <li key={g}>{g}</li>)}
@@ -569,7 +568,7 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
                 return (
                   <div key={w.lemma_id} className="grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_auto_1fr_auto] items-center gap-x-3 gap-y-1 p-3 rounded-md border border-line">
                     <button onClick={() => removeWord(w.lemma_id)} aria-label="Remove from auto-create" title="Remove from auto-create" className="icon-btn hover:!text-danger"><X className="w-4 h-4" /></button>
-                    <span className="font-arabic text-[22px] text-signal sm:w-20 sm:text-center" dir="rtl">{w.plaintext}</span>
+                    <span className="font-arabic text-[22px] text-miss sm:w-20 sm:text-center" dir="rtl">{w.plaintext}</span>
                     {/* phones: the sentence takes its own full-width row under the word and controls */}
                     <div className="min-w-0 col-span-3 order-last sm:col-span-1 sm:order-none">
                       <div className="font-arabic text-lg leading-relaxed text-ink" dir="rtl"><Marked words={s.words} dictionary={frontier.dictionary} /></div>

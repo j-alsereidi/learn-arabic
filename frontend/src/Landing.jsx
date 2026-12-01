@@ -57,7 +57,7 @@ const HeroArt = ({ words }) => {
             <p className="font-ruqaa text-[40px] leading-[1.5] text-ink text-right" dir="rtl" lang="ar">مدينة</p>
             <p className="text-[14px] text-body">city</p>
             <div className="mt-4 rounded-lg bg-surface p-3">
-              <p className="font-arabic text-[18px] leading-[1.8] text-ink" dir="rtl" lang="ar">أسكن في <span className="text-signal">مدينة</span> كبيرة</p>
+              <p className="font-arabic text-[18px] leading-[1.8] text-ink" dir="rtl" lang="ar">أسكن في <span className="text-miss">مدينة</span> كبيرة</p>
               <p className="text-[13px] text-muted">I live in a big city</p>
             </div>
             <span className="mt-3 grid place-items-center h-9 rounded-md bg-signal text-on-signal text-[13px] font-medium">Add card</span>
@@ -261,7 +261,7 @@ const TOOLS = [
 const ToolPicture = ({ kind }) => {
   if (kind === 'library') return <Demo kind="library" className="[&>div]:max-md:[zoom:.8]" />;
   if (kind === 'reader') return (
-    <p className="font-arabic text-[22px] leading-[2] text-ink px-6" dir="rtl" lang="ar">ذهبت إلى <span className="text-signal underline decoration-2 underline-offset-8">السوق</span> صباحا واشتريت <span className="text-signal underline decoration-2 underline-offset-8">خبزا</span> وماء</p>
+    <p className="font-arabic text-[22px] leading-[2] text-ink px-6" dir="rtl" lang="ar">ذهبت إلى <span className="text-miss underline decoration-2 underline-offset-8">السوق</span> صباحا واشتريت <span className="text-miss underline decoration-2 underline-offset-8">خبزا</span> وماء</p>
   );
   if (kind === 'sms') return (
     <div className="grid gap-2 px-6 w-full max-w-[280px]">

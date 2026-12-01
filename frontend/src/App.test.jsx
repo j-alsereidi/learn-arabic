@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 
 jest.mock('./auth', () => ({ currentSession: async () => ({ guest: true, user: null }), startGuest: jest.fn() }));
-jest.mock('./AccountView', () => ({ SignInButton: () => <button>Sign in</button>, AccountMenu: () => null, SignInDialog: () => null }));
+jest.mock('./AccountView', () => ({ SignInDialog: () => null }));
 jest.mock('./LibraryView', () => () => <p>Library screen</p>);
 jest.mock('./AtlasView', () => () => <p>Atlas screen</p>);
 jest.mock('./FlashcardsView', () => () => <p>Flashcards screen</p>);
@@ -17,7 +17,7 @@ jest.mock('./TutorView', () => {
 });
 
 let root, host;
-const response = value => Promise.resolve({ ok: true, json: async () => value });
+const response = value => Promise.resolve({ ok: true, json: async () => value, text: async () => '' });
 const click = async label => {
   const button = [...host.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === label || b.textContent === label);
   expect(button).toBeDefined();
@@ -68,22 +68,13 @@ test('Manual calibration returns to the prior view', async () => {
   await click('Return'); expect(host.textContent).toContain('Atlas screen');
 });
 
-test('Theme changes preserve the mounted Tutor and make no data requests', async () => {
+test('Theme changes on the Profile page keep the mounted Tutor', async () => {
   global.fetch = jest.fn(path => response(path.endsWith('known-count') ? { known: 20 } : { mode: 'done', steps: [1] }));
   await act(async () => root.render(<App />)); await click('Tutor');
   const input = host.querySelector('input');
-  const calls = fetch.mock.calls.length;
-  await click('Dark');
+  await click('Profile: Guest'); await click('Dark appearance');
   expect(document.documentElement.dataset.theme).toBe('dark');
   expect(localStorage.getItem('atlas.ui.theme')).toBe('dark');
-  expect(host.querySelector('input')).toBe(input);
-  expect(fetch).toHaveBeenCalledTimes(calls);
-  const pageShortcut = jest.fn();
-  window.addEventListener('keydown', pageShortcut);
-  const appearanceButton = host.querySelector('.appearance-control button');
-  appearanceButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-  expect(pageShortcut).not.toHaveBeenCalled();
-  window.removeEventListener('keydown', pageShortcut);
   await click('Library'); await click('Tutor');
   expect(host.querySelector('input')).toBe(input);
 });

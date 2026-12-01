@@ -13,9 +13,10 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        sans: ['Manrope', '"Manrope Fallback"', 'system-ui', 'sans-serif'],
+        // --font-ui / --font-ar: the fonts chosen on the Profile page (src/prefs.js)
+        sans: ['var(--font-ui)', '"Manrope Fallback"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'Menlo', 'monospace'],
-        arabic: ['Amiri', '"Noto Naskh Arabic"', 'Tahoma', 'serif'],
+        arabic: ['var(--font-ar)', 'Amiri', 'Tahoma', 'serif'],
         ruqaa: ['"Aref Ruqaa"', 'Amiri', 'serif'],
       },
       borderRadius: { DEFAULT: '6px', md: '8px', lg: '12px', xl: '20px', '2xl': '20px' },

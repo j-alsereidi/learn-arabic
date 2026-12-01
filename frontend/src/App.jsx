@@ -5,11 +5,13 @@ import TutorView from './TutorView';
 import AtlasView from './AtlasView';
 import CalibrateView from './CalibrateView';
 import Landing from './Landing';
+import ProfileView from './ProfileView';
+import ProfilePill from './ProfilePill';
 import AppearanceControl from './AppearanceControl';
 import { Wordmark } from './ui';
 import logo from './logo.png';
 import { calibrationEntry } from './calibrationEntry';
-import { SignInDialog, SignInButton, AccountMenu } from './AccountView';
+import { SignInDialog } from './AccountView';
 import { currentSession, startGuest } from './auth';
 import { Library, MessagesSquare, Layers, Map, Gauge } from 'lucide-react';
 
@@ -118,10 +120,10 @@ const App = () => {
   // The workspace (md and up): an icon rail at the left and the open tool filling the rest of the window, each tool
   // laying out its own toolbar and panes. Phones keep a single scrolling column and the bottom dock.
   return (
-    <div className="min-h-screen md:h-dvh md:grid md:grid-cols-[76px_minmax(0,1fr)] xl:grid-cols-[224px_minmax(0,1fr)] bg-paper text-ink">
+    <div className="min-h-screen md:h-dvh md:grid md:grid-cols-[76px_minmax(0,1fr)] xl:grid-cols-[224px_minmax(0,1fr)] bg-paper text-ink app-ground">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-[80] focus:top-3 focus:left-3 btn-ink">Skip to content</a>
 
-      {/* the rail: home at the top, the five tools, then appearance and the account at the bottom. An icon rail on
+      {/* the rail: home at the top, the five tools, then your profile pill at the bottom. An icon rail on
           tablets, a wide one with labels from xl (1280px) up; the calligraphy rises from its foot, as behind 3002's page headers. */}
       <aside className="relative isolate hidden md:flex flex-col items-center xl:items-stretch gap-1 py-3 xl:px-4 border-r border-line bg-paper">
         <div className="callig inset-0 -z-10 [--callig-opacity:.13] [mask-image:linear-gradient(to_top,#000_35%,transparent_85%)]" aria-hidden="true" />
@@ -144,24 +146,23 @@ const App = () => {
             </React.Fragment>
           ))}
         </nav>
-        <div className="mt-auto flex flex-col xl:flex-row items-center xl:justify-between gap-2">
+        {/* frosted glass over the calligraphy; the Profile page holds the appearance, background, fonts and account */}
+        <div className="mt-auto pt-3 flex flex-col items-center xl:items-stretch gap-2">
           <AppearanceControl vertical />
-          {user ? <AccountMenu user={user} onUser={setUser} side /> : <SignInButton onClick={() => setSigningIn(true)} compact />}
+          <span className="xl:hidden"><ProfilePill user={user} active={currentView === 'profile'} onOpen={() => go('profile')} size="rail" /></span>
+          <span className="hidden xl:block"><ProfilePill user={user} active={currentView === 'profile'} onOpen={() => go('profile')} /></span>
         </div>
       </aside>
 
-      {/* phones: a top bar with the logo, appearance and account */}
+      {/* phones: a top bar with the logo and your profile */}
       <header className="md:hidden sticky top-0 z-40 h-14 px-4 flex items-center gap-3 bg-paper border-b border-line">
         <button type="button" onClick={() => { setEntered(false); window.scrollTo(0, 0); }} aria-label="ATLAS home page" className="-ml-2 px-2 min-h-[44px] rounded-md"><Wordmark /></button>
-        <div className="ml-auto flex items-center gap-1">
-          <AppearanceControl />
-          {user ? <AccountMenu user={user} onUser={setUser} up={false} /> : <SignInButton onClick={() => setSigningIn(true)} compact />}
-        </div>
+        <div className="ml-auto flex items-center gap-2"><AppearanceControl /><ProfilePill user={user} active={currentView === 'profile'} onOpen={() => go('profile')} size="bar" /></div>
       </header>
       {signingIn && <SignInDialog onClose={() => setSigningIn(false)} />}
 
       <main id="main" tabIndex={-1} onPointerDownCapture={() => { entryDecided.current = true; }} onKeyDownCapture={() => { entryDecided.current = true; }}
-            className="min-w-0 md:h-dvh md:overflow-y-auto custom-scrollbar md:bg-surface/60 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 outline-none">
+            className="app-main min-w-0 md:h-dvh md:overflow-y-auto custom-scrollbar md:bg-surface/60 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 outline-none">
         {/* the Tutor renders below (kept mounted), so this wrapper exists only for the other tools: an empty one
             would still take up space above the chat */}
         {currentView !== 'tutor' && <div key={currentView} className="anim-fade">
@@ -169,6 +170,7 @@ const App = () => {
           {currentView === 'flashcards' && <FlashcardsView onTutor={() => go('tutor')} onOpenWord={(id) => { setAtlasFocus(id); chooseView('atlas'); }}
                                                           onAutoCreate={() => { setAtlasFocus('auto'); chooseView('atlas'); }} />}
           {currentView === 'atlas' && <AtlasView onCalibrate={() => go('calibrate')} focusWordId={atlasFocus} />}
+          {currentView === 'profile' && <ProfileView user={user} onUser={setUser} onGo={go} onSignIn={() => setSigningIn(true)} />}
           {currentView === 'calibrate' && <CalibrateView onClose={() => go(beforeCalibrate.current)} initialEntry={initialCalibration} onStatus={onCalibrationStatus} />}
         </div>}
         {/* Kept mounted after the first visit so the chat survives switching views */}

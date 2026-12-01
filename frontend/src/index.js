@@ -2,6 +2,9 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App.jsx';
+import { applyPrefs } from './prefs';
+
+applyPrefs(); // the chosen fonts and background, before the first render
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

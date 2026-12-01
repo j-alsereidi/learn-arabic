@@ -2,34 +2,59 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400..700&display=swap">
 <style>
-  body { margin: 0; width: 260px; padding: 16px; background: #0f172a; color: #e2e8f0; font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  h1 { font-size: 15px; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
-  .switch { display: flex; align-items: center; gap: 8px; cursor: pointer; color: #cbd5e1; margin-top: 8px; }
-  .switch input { accent-color: #6366f1; width: 16px; height: 16px; margin: 0; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
-  button { background: #4f46e5; border: 0; color: #fff; border-radius: 8px; padding: 7px 12px; font: inherit; font-weight: 600; cursor: pointer; flex: none; }
-  button:hover { background: #6366f1; }
-  #status { color: #94a3b8; min-width: 0; }
-  #status.ok { color: #34d399; } #status.bad { color: #fb7185; }
-  #status a { color: #a5b4fc; }
-  details { margin-top: 14px; padding-top: 10px; border-top: 1px solid #1e293b; color: #64748b; font-size: 12px; }
-  summary { cursor: pointer; }
-  input[type=url] { width: 100%; box-sizing: border-box; margin-top: 6px; background: #020617; border: 1px solid #334155; border-radius: 8px; color: #e2e8f0; padding: 6px 8px; font: inherit; }
-  input[type=url]:focus { outline: none; border-color: #818cf8; }
+  /* The website's look ("Biro and ink", frontend/src/index.css); light or dark follows the system */
+  :root { color-scheme: light dark;
+    --paper: 255 255 255; --surface: 244 244 244; --ink: 17 17 17; --body: 51 51 51; --muted: 100 100 100; --line: 228 228 228;
+    --signal: 26 75 224; --on-signal: 255 255 255; --miss: 214 59 47; --known: 47 158 91; --ease: cubic-bezier(.2, .7, .2, 1); }
+  @media (prefers-color-scheme: dark) { :root {
+    --paper: 17 17 17; --surface: 30 30 30; --ink: 245 245 243; --body: 212 212 208; --muted: 160 160 160; --line: 48 48 48;
+    --signal: 124 152 255; --on-signal: 8 16 48; --miss: 255 122 107; --known: 111 214 150; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 280px; padding: 16px; background: rgb(var(--paper)); color: rgb(var(--ink));
+    font: 14px/1.5 Manrope, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+  h1 img { border-radius: 8px; }
+  :focus-visible { outline: 2px solid rgb(var(--signal)); outline-offset: 2px; }
+  /* switches: a row you can click anywhere on */
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 2px;
+    cursor: pointer; color: rgb(var(--body)); border-top: 1px solid rgb(var(--line)); }
+  .switch input { appearance: none; position: relative; flex: none; width: 36px; height: 22px; margin: 0; border-radius: 999px;
+    background: rgb(var(--line)); cursor: pointer; transition: background-color .2s var(--ease); }
+  .switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .2s var(--ease); }
+  .switch input:checked { background: rgb(var(--signal)); }
+  .switch input:checked::after { transform: translateX(14px); }
+  .switch:hover { color: rgb(var(--ink)); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid rgb(var(--line)); }
+  button { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px;
+    background: rgb(var(--ink) / .06); color: rgb(var(--ink)); font: 500 13px/1 Manrope, "Segoe UI", system-ui, sans-serif; cursor: pointer;
+    transition: background-color .2s var(--ease), transform .2s var(--ease); }
+  button:hover { background: rgb(var(--ink) / .11); transform: translateY(-1px); }
+  button:active { transform: scale(.98); }
+  #status { min-width: 0; color: rgb(var(--muted)); font-size: 13px; }
+  #status.ok { color: rgb(var(--ink)); } #status.bad { color: rgb(var(--miss)); }
+  #status a { color: rgb(var(--signal)); font-weight: 500; text-underline-offset: 3px; }
+  details { margin-top: 12px; padding-top: 4px; border-top: 1px solid rgb(var(--line)); color: rgb(var(--muted)); font-size: 13px; }
+  summary { display: flex; align-items: center; min-height: 36px; cursor: pointer; transition: color .2s var(--ease); }
+  summary:hover { color: rgb(var(--ink)); }
+  input[type=url] { width: 100%; min-height: 40px; margin-top: 4px; background: rgb(var(--paper)); border: 1px solid rgb(var(--line)); border-radius: 8px;
+    color: rgb(var(--ink)); padding: 0 12px; font: inherit; transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+  input[type=url]:focus { outline: none; border-color: rgb(var(--signal)); box-shadow: 0 0 0 3px rgb(var(--signal) / .14); }
 </style>
 </head>
 <body>
-  <h1><img src="icons/32.png" width="20" height="20" alt="">ATLAS Reader</h1>
-  <label class="switch"><input id="enabled" type="checkbox"> On for all pages</label>
-  <label class="switch"><input id="showScore" type="checkbox"> Show comprehensibility</label>
+  <h1><img src="icons/32.png" width="28" height="28" alt="">ATLAS Reader</h1>
+  <label class="switch">On for all pages <input id="enabled" type="checkbox"></label>
+  <label class="switch">Show comprehensibility <input id="showScore" type="checkbox"></label>
   <div class="row">
     <span id="status"></span>
     <button id="rescan">Rescan page</button>
   </div>
   <details>
     <summary>Server</summary>
-    <input id="server" type="url" placeholder="https://sdp.jasem.dev">
+    <input id="server" type="url" placeholder="https://sdp.jasem.dev" aria-label="Server address">
   </details>
   <script src="popup.js"></script>
 </body>

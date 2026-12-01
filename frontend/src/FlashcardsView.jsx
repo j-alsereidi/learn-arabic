@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
 import { Eye, Check, X, Sparkles, CalendarDays, Layers, Flame, TriangleAlert, RotateCw, Loader, GraduationCap, Trash2, BookPlus, WandSparkles } from 'lucide-react';
-import Gloss, { formatGloss } from './Gloss';
+import { formatGloss, Popup, WordCard } from './Gloss';
 import { PageHeader, Guide, useGuide } from './ui';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
@@ -8,7 +8,7 @@ const TZ = new Date().getTimezoneOffset();
 const plural = (n, word) => `${word}${n === 1 ? '' : 's'}`;
 const firstSense = (gloss) => formatGloss(gloss).split('; ')[0];
 const days = (d) => d < 1 / 24 ? 'now' : d < 1 ? Math.round(d * 24) + 'h' : d < 60 ? Math.round(d) + 'd' : d < 730 ? Math.round(d / 30) + 'mo' : (d / 365).toFixed(1) + 'y';
-const localDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+export const localDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 // ---- forecast: app_package/srs.py's model run forward (keep the two in sync) ----
 const T = 0.2, SLIP = 0.05, GUESS = 0.2, KNOWN_AT = 0.95, DEMOTE_AT = 0.8, RETENTION = 0.9;
@@ -129,7 +129,7 @@ const Heatmap = ({ past, future }) => {
   );
 };
 
-function streaks(history) {
+export function streaks(history) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const has = (off) => { const d = new Date(today); d.setDate(d.getDate() + off); return !!history[localDay(d)]; };
   let current = 0;
@@ -363,7 +363,7 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
       onClick={back ? (e) => { if (!swipe && id) { e.stopPropagation(); toggleWord(i); } } : undefined}
       onKeyDown={back && id ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleWord(i); } } : undefined}
       className={`group/w relative inline-block min-w-11 py-1 px-1 text-center rounded transition-colors ${back && id ? 'cursor-pointer hover:bg-raised' : ''}
-        ${back && s.missed.has(i) ? 'text-signal line-through decoration-2 bg-signal/10' : id === card.target ? 'text-signal' : 'text-ink'}`}>
+        ${back && s.missed.has(i) ? 'text-miss line-through decoration-2 bg-miss/10' : id === card.target ? 'text-signal' : 'text-ink'}`}>
       {diacTokens?.[i] ?? tok}
       {back && lemma && !s.busy && (
         <span dir="ltr" className={`${s.missed.has(i) ? '' : 'hidden group-hover/w:block group-focus/w:block'} absolute top-full left-1/2 -translate-x-1/2 mt-1 z-10 pop px-3 py-2 text-sm text-body whitespace-nowrap font-sans leading-snug no-underline`}>
@@ -466,20 +466,20 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
             </div>
             {swipe && <>
               <span className="absolute top-5 right-5 px-3 py-1 border-2 border-ink text-ink rounded tabular-nums font-medium tracking-widest rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--ok)' }}>Knew it</span>
-              <span className="absolute top-5 left-5 px-3 py-1 border-2 border-signal text-signal rounded tabular-nums font-medium tracking-widest -rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--miss)' }}>Missed</span>
+              <span className="absolute top-5 left-5 px-3 py-1 border-2 border-miss text-miss rounded tabular-nums font-medium tracking-widest -rotate-[8deg] pointer-events-none" style={{ opacity: 'var(--miss)' }}>Missed</span>
             </>}
           </div>
 
           {swipe ? (
             <div className="flex justify-between items-center mt-4 mx-2 text-muted">
-              {s.flipped ? <><X className="w-6 h-6 text-signal" /><Check className="w-6 h-6 text-ink" /></>
+              {s.flipped ? <><X className="w-6 h-6 text-miss" /><Check className="w-6 h-6 text-ink" /></>
                 : <><span /><Eye className="w-6 h-6" /><span /></>}
             </div>
           ) : (
             <div className="flex gap-3 justify-center mt-5 flex-wrap">
               {!s.flipped ? <button onClick={flip} title="Space" className="fc-btn btn-ink"><Eye className="w-5 h-5" />Reveal</button>
                 : <>
-                  <button onClick={() => grade(false)} title="1 or ←" className="fc-btn btn border border-signal text-signal hover:bg-signal/10"><X className="w-5 h-5" />Missed</button>
+                  <button onClick={() => grade(false)} title="1 or ←" className="fc-btn btn border border-miss text-miss hover:bg-miss/10"><X className="w-5 h-5" />Missed</button>
                   <button onClick={() => grade(true)} title="2 or →" className="fc-btn btn-ink"><Check className="w-5 h-5" />Correct</button>
                 </>}
             </div>
@@ -533,11 +533,10 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
                       className="border-b border-line cursor-pointer hover:bg-surface focus-visible:bg-surface transition-colors">
                     <td className="py-2 px-2 tabular-nums text-xs text-muted">#{w.lemma_id}</td>
                     {/* the meaning pops up on hover or focus, as in sentences */}
-                    <td className="py-2 px-2 relative group/w">
-                      <span className="font-arabic text-[22px] rounded px-1 group-hover/w:bg-raised" dir="rtl">{w.plaintext}</span>
-                      <span className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 -ml-2 z-20 hidden group-hover/w:block group-focus-within/w:block pop px-3 py-2 text-xs w-max max-w-[220px]">
-                        <Gloss text={w.translation} />
-                      </span>
+                    <td className="py-2 px-2">
+                      <Popup content={<WordCard arabic={w.plaintext} gloss={w.translation} rank={w.lemma_id} />} className="inline-block">
+                        <span className="font-arabic text-[22px] rounded px-1 hover:bg-raised" dir="rtl">{w.plaintext}</span>
+                      </Popup>
                     </td>
                     <td className="py-2 px-2"><div className="w-14 h-1 bg-line overflow-hidden"><div className="h-full" style={{ width: `${w.L * 100}%`, background: w.L >= KNOWN_AT ? 'rgb(var(--ink))' : 'rgb(var(--signal))' }} /></div></td>
                     <td className={`py-2 px-2 text-right whitespace-nowrap tabular-nums text-[14px]  ${w.due <= 0 ? 'text-ink font-semibold' : 'text-body'}`}>{w.due <= 0 ? 'now' : 'in ' + days(w.due)}</td>
