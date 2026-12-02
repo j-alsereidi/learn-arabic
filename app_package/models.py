@@ -166,8 +166,12 @@ def new_lemma(text, translation=None):
     return MyLemma(lemma_id=top + 1, plaintext=text, bare=bare(text), prune=prune(text), translation=translation)
 
 def find_lemma(text, gloss=''):
-    """Lexicon row for a lemma. Homographs are told apart by gloss, else the most frequent (lowest id) wins."""
+    """Lexicon row for a lemma. Homographs are told apart by gloss, else the most frequent (lowest id) wins.
+    Spelled exactly first; failing that, by its bare form, so a lemma written with fewer diacritics or another
+    hamza seat (كَلب for كَلْب, اكَل for أَكَل) still finds its row instead of becoming a new lemma."""
     rows = Lemma.query.filter_by(plaintext=nfc(text)).order_by(Lemma.lemma_id).all()
+    if not rows and text:
+        rows = Lemma.query.filter_by(bare=bare(text)).order_by(Lemma.lemma_id).all()
     by_gloss = [l for l in rows if gloss and gloss in (l.translation, *(l.translation or '').split('#'))]
     return (by_gloss or rows or [None])[0]
 

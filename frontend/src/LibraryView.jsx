@@ -915,9 +915,6 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
             )}
           </div>
 
-          {!isEditingSentence && !creating && <div className="state-legend mt-3">
-            {sentenceTokens.some(t => !t.wordData) && <span><i className="legend-swatch border-b-2 border-dashed border-muted" aria-hidden="true" />Dashed: word needs review</span>}
-          </div>}
           </div>
           <div className="flex justify-start">
             <button

@@ -163,11 +163,11 @@ html[data-bg] .app-ground { --wash: rgb(var(--paper) / .58); background: linear-
 @property --wash { syntax: '<color>'; inherits: false; initial-value: transparent; }
 html[data-bg] .app-ground .app-main { background: transparent; }
 /* Plain (Profile page, the default): a ground so faint the page reads flat at first glance; rough plaster in light
-   mode, the 1905-15 wallpaper in dark, fading out towards the window's edges (prefs.js sets --plain-light/-dark).
+   mode, the 1905-15 wallpaper on near-black in dark, fading out towards the window's edges (prefs.js sets --plain-light/-dark).
    --main-c is the page colour under it (paper on phones, the surface wash from md up), registered so it fades
    when the theme switches. */
 html:not([data-bg]) .app-ground .app-main { --main-c: rgb(var(--paper)); background: var(--plain-light, none), var(--main-c); }
-html[data-theme="dark"]:not([data-bg]) .app-ground .app-main {
+html[data-theme="dark"]:not([data-bg]) .app-ground .app-main { --main-c: rgb(9 9 9);
   background: radial-gradient(ellipse 80% 75% at 50% 40%, transparent 30%, var(--main-c) 100%), var(--plain-dark, none), var(--main-c); }
 @media (min-width: 768px) { html:not([data-bg]) .app-ground .app-main { --main-c: color-mix(in srgb, rgb(var(--surface)) 60%, rgb(var(--paper))); } }
 @property --main-c { syntax: '<color>'; inherits: false; initial-value: transparent; }

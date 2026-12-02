@@ -1,6 +1,6 @@
 {
   "short_name": "ATLAS",
-  "name": "ATLAS · Arabic vocabulary, mapped",
+  "name": "ATLAS Arabic Tools",
   "icons": [
     { "src": "favicon.ico", "sizes": "48x48 32x32 16x16", "type": "image/x-icon" },
     { "src": "logo192.png", "type": "image/png", "sizes": "192x192" },

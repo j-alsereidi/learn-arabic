@@ -53,10 +53,11 @@ def clean_punctuation(text):
 
 def lemmatize(sentence):
     """{surface word: top Camelira analysis}; analysis['lex'] is what Camelira's 'Lemmatized' view shows.
-    Camelira returns each word without its diacritics, so look words up by dediac(word)."""
+    Camelira returns each word without its diacritics, so look words up by dediac(word). Always as MSA, like the
+    lexicon: on 'auto' Camelira can take a plain sentence for a dialect and give dialect lemmas glossed 'TBA'."""
     req = urllib.request.Request(
         CAMELIRA_URL,
-        json.dumps({'dialect': 'auto', 'sentence': sentence}).encode(),
+        json.dumps({'dialect': 'msa', 'sentence': sentence}).encode(),
         {'Content-Type': 'application/json'}
     )
     with urllib.request.urlopen(req, timeout=20) as res:
@@ -293,7 +294,9 @@ def suggest_words():
             print(f"Translation Error: {e}")
             translation = ""
 
-        stemgloss = re.sub(r'_\[\w+\]', '', analysis.get('stemgloss', ''))
+        stemgloss = re.sub(r'_\[\w+\]', '', analysis.get('stemgloss') or '')
+        if stemgloss == 'TBA':  # Camelira's placeholder for a gloss nobody has written
+            stemgloss = ''
         lemma = find_lemma(analysis.get('lex', ''), stemgloss)
         suggestions.append({
             'plaintext': word_text,
