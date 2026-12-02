@@ -29,7 +29,7 @@ from .models import Account
 auth = Blueprint('auth', __name__)
 
 FIREBASE_PROJECT_ID = os.environ.get('FIREBASE_PROJECT_ID', 'flashcard-studio-f54c5')
-PUBLIC = {'auth.session_login', 'auth.logout', 'auth.me', 'auth.guest', 'main.twilio_webhook', 'main.home', 'static'}
+PUBLIC = {'auth.session_login', 'auth.logout', 'auth.me', 'auth.guest', 'main.twilio_webhook', 'main.home', 'main.version', 'static'}
 LINK_MINUTES = 15
 GUEST_IDLE = timedelta(days=1)
 MAX_GUESTS = 1000  # ~140 KB each

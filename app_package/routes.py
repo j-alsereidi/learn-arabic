@@ -8,6 +8,7 @@ import json
 import os
 import re
 import string
+import subprocess
 import time
 import urllib.request
 import requests
@@ -139,6 +140,24 @@ def update_completeness_matching(*texts):
 @main.route('/')
 def home():
     return jsonify({"status": "API is running. Frontend is hosted separately."})
+
+
+def _running_commit():
+    try:
+        out = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=os.path.dirname(os.path.abspath(__file__)),
+                             capture_output=True, text=True, timeout=5).stdout.strip()
+        return out or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+RUNNING_COMMIT = _running_commit()  # read once: the code this process started with, not later pulls
+
+
+@main.route('/api/version')
+def version():
+    """The commit the server is running (null when it isn't a git checkout). Public: the dev dashboard reads it."""
+    return jsonify({'commit': RUNNING_COMMIT})
 
 @main.route('/api/sentences')
 def api_sentences():
