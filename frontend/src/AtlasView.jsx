@@ -101,14 +101,9 @@ const Heatmap = ({ states, texts, focus: selected, centerOn, onPick, onJump }) =
     clamp(); draw();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(redraw, [redraw]);
-  useEffect(() => {  // redraw every frame while the colours fade (index.css, html.theme-switching)
-    const follow = () => {
-      const end = performance.now() + 320;
-      const tick = () => { draw(); if (performance.now() < end) frame.current = requestAnimationFrame(tick); };
-      cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(tick);
-    };
-    window.addEventListener(THEME_EVENT, follow);
-    return () => window.removeEventListener(THEME_EVENT, follow);
+  useEffect(() => {  // the new theme's colours, drawn at once so the theme's swipe (theme.js) pictures them
+    window.addEventListener(THEME_EVENT, draw);
+    return () => window.removeEventListener(THEME_EVENT, draw);
   }, [draw]);
   useEffect(() => {
     const ro = new ResizeObserver(() => {

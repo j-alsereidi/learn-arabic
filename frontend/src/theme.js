@@ -4,19 +4,22 @@ export const THEME_EVENT = 'atlas:themechange';
 // The matching early initializer in public/index.html runs before the first paint.
 export const currentTheme = () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 
+// The new theme swipes down over the old one (index.css, html.theme-wipe). It's a View Transition: the browser
+// snapshots the page before and after, and the compositor clips one picture over the other, so nothing on the page
+// restyles while it runs (cheap on phones and in the app's WebView). Listeners to THEME_EVENT must update
+// synchronously (flushSync) so the "after" picture has them. Instant where View Transitions are missing, or if motion
+// is reduced.
+let wipes = 0;
 export function applyTheme(theme) {
   const next = theme === 'dark' ? 'dark' : 'light';
   if (next === currentTheme()) return;
-  // Colours fade for the switch only (index.css, html.theme-switching), so hovers keep their own timing; instant if motion is reduced.
   const root = document.documentElement;
-  if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    root.classList.add('theme-switching');
-    clearTimeout(settling);
-    settling = setTimeout(() => root.classList.remove('theme-switching'), 300);
-  }
-  setTheme(next);
+  if (!document.startViewTransition || document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return setTheme(next);
+  const wipe = ++wipes;
+  root.classList.add('theme-wipe');
+  document.startViewTransition(() => setTheme(next)).finished
+    .finally(() => { if (wipe === wipes) root.classList.remove('theme-wipe'); });  // a quick second switch takes over
 }
-let settling;
 
 function setTheme(next) {
   document.documentElement.dataset.theme = next;

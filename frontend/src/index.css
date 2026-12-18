@@ -321,15 +321,12 @@ html[data-motion="paused"] .demo [class*="demo-"], html[data-motion="paused"] .l
 .demo-under { background: linear-gradient(rgb(var(--signal)), rgb(var(--signal))) 0 100% / 0 2px no-repeat; animation-name: under; }
 @keyframes under { 0%, 36% { background-size: 0 2px; } 44%, 92% { background-size: 100% 2px; } 100% { background-size: 0 2px; } }
 
-/* Switching light and dark (theme.js): the cards and everything in them settle in 110ms, the page around them in 200ms.
-   Text outside the cards moves with the surface it sits on, so it never fades into it halfway. Gradients can't fade,
-   so their theme colours are registered properties (--wash, --pill-l, --pill-glow-l) that can. */
-html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
-  transition-property: background-color, color, border-color, outline-color, text-decoration-color, box-shadow, fill, stroke, --wash, --main-c, --pill-l, --pill-glow-l !important;
-  transition-duration: .2s !important; transition-timing-function: ease-out !important; transition-delay: 0s !important; }
-html.theme-switching .panel, html.theme-switching .panel *, html.theme-switching .panel::before, html.theme-switching .panel::after,
-html.theme-switching .panel *::before, html.theme-switching .panel *::after, html.theme-switching .profile-hero, html.theme-switching .profile-hero *,
-html.theme-switching .profile-hero *::before, html.theme-switching .profile-hero *::after { transition-duration: .11s !important; }
+/* Switching light and dark (theme.js): the new theme swipes down over the old, top to bottom. Two snapshots of the
+   page, one clipped over the other on the compositor, so nothing restyles mid-swipe. */
+html.theme-wipe *, html.theme-wipe *::before, html.theme-wipe *::after { transition: none !important; }  /* the new colours at once, not fading in under the swipe */
+html.theme-wipe::view-transition-old(root), html.theme-wipe::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.theme-wipe::view-transition-new(root) { animation: theme-wipe .5s cubic-bezier(.65, 0, .35, 1); }
+@keyframes theme-wipe { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }

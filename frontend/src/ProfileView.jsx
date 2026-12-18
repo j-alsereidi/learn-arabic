@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ArrowRight, Check, Gauge, Flame, LogIn, LogOut, Moon, Sun, Trophy } from 'lucide-react';
 import ProgressHero from './ProgressHero';
 import { Popup, WordCard } from './Gloss';
@@ -188,7 +189,7 @@ const Personalise = () => {
   const [prefs, setPrefs] = useState(readPrefs);
   useEffect(() => { loadFonts([...UI_FONTS, ...AR_FONTS]); }, []);  // the specimens below show each font
   useEffect(() => {
-    const t = () => setTheme(currentTheme()), p = () => setPrefs(readPrefs());
+    const t = () => flushSync(() => setTheme(currentTheme())), p = () => setPrefs(readPrefs());  // t: in time for the theme's swipe (theme.js)
     window.addEventListener(THEME_EVENT, t); window.addEventListener(PREFS_EVENT, p);
     return () => { window.removeEventListener(THEME_EVENT, t); window.removeEventListener(PREFS_EVENT, p); };
   }, []);
@@ -200,7 +201,7 @@ const Personalise = () => {
           <h3 className="field-label">Appearance</h3>
           <div className="grid grid-cols-2 gap-3 max-w-md">
             {[['light', 'Light', Sun], ['dark', 'Dark', Moon]].map(([id, label, Icon]) => (
-              <Choice key={id} selected={theme === id} label={`${label} appearance`} onClick={() => { applyTheme(id); setTheme(id); }}>
+              <Choice key={id} selected={theme === id} label={`${label} appearance`} onClick={() => applyTheme(id)}>
                 <MiniApp dark={id === 'dark'} />
                 <span className="choice-label"><Icon className="w-4 h-4" />{label}</span>
               </Choice>
