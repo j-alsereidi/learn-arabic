@@ -113,6 +113,15 @@ class Account(db.Model):
     link_expires = db.Column(db.DateTime)
     created = db.Column(db.DateTime)
 
+class AppSignIn(db.Model):
+    """A one-time code from the sign-in page to the Android app (auth.app_code): good once, for two minutes, and
+    only with the verifier whose SHA-256 is `challenge` (PKCE), which never left the app."""
+    __bind_key__ = 'accounts'
+    code = db.Column(db.String, primary_key=True)
+    challenge = db.Column(db.String, nullable=False)
+    uid = db.Column(db.String, nullable=False)
+    expires = db.Column(db.DateTime, nullable=False)
+
 class TatoebaDiac(db.Model):
     """A Tatoeba sentence with diacritics, token for token, cached on first use (here, not in data/static.db,
     which nothing writes at runtime)."""

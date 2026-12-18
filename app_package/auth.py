@@ -16,7 +16,7 @@ import re
 import secrets
 import sqlite3
 import threading
-from base64 import b64encode
+from base64 import b64encode, urlsafe_b64encode
 from datetime import datetime, timedelta
 
 from flask import Blueprint, current_app, g, jsonify, request, session
@@ -24,12 +24,12 @@ from sqlalchemy import create_engine
 
 from . import lexicon
 from .extensions import db
-from .models import Account
+from .models import Account, AppSignIn
 
 auth = Blueprint('auth', __name__)
 
 FIREBASE_PROJECT_ID = os.environ.get('FIREBASE_PROJECT_ID', 'flashcard-studio-f54c5')
-PUBLIC = {'auth.session_login', 'auth.logout', 'auth.me', 'auth.guest', 'main.twilio_webhook', 'main.home', 'main.version', 'static'}
+PUBLIC = {'auth.session_login', 'auth.app_code', 'auth.app_redeem', 'auth.logout', 'auth.me', 'auth.guest', 'main.twilio_webhook', 'main.home', 'main.version', 'static'}
 LINK_MINUTES = 15
 GUEST_IDLE = timedelta(days=1)
 MAX_GUESTS = 1000  # ~140 KB each
@@ -146,16 +146,24 @@ def account_json(account):
 @auth.route('/api/auth/session', methods=['POST'])
 def session_login():
     """{idToken} from Firebase on the website -> the session cookie, and the account."""
+    account = verified_account(request.get_json().get('idToken'))
+    if not account:
+        return jsonify({'error': 'Sign-in failed'}), 401
+    return start_session(account)
+
+
+def verified_account(token):
+    """The account a Firebase ID token is for, made on first sign-in (None if the token doesn't check out)."""
     from google.auth.transport import requests as google_requests
     from google.oauth2 import id_token
     try:
-        claims = id_token.verify_firebase_token(request.get_json()['idToken'], google_requests.Request(), audience=FIREBASE_PROJECT_ID)
+        claims = id_token.verify_firebase_token(token, google_requests.Request(), audience=FIREBASE_PROJECT_ID)
         assert claims['iss'] == f'https://securetoken.google.com/{FIREBASE_PROJECT_ID}'
         uid = claims['sub']
         assert re.fullmatch(r'[A-Za-z0-9_-]{1,128}', uid)  # it names a file
     except Exception as e:
         current_app.logger.warning('Sign-in refused: %s', e)
-        return jsonify({'error': 'Sign-in failed'}), 401
+        return None
 
     account = db.session.get(Account, uid)
     if not account:
@@ -168,11 +176,55 @@ def session_login():
             create_user_db(user_db_path(uid), legacy)
     account.email, account.name, account.photo = claims.get('email'), claims.get('name'), claims.get('picture')
     db.session.commit()
+    return account
 
+
+def start_session(account):
     session.clear()
-    session['uid'] = uid
+    session['uid'] = account.uid
     session.permanent = True
     return jsonify({'user': account_json(account)})
+
+
+# Google sign-in for the Android app. Firebase's popup can't work inside the app's web view, so the app opens
+# /app-signin in a browser tab with a PKCE challenge; that page signs in with Google and trades the ID token here for
+# a one-time code, which it hands back through the app's link (dev.jasem.atlas://signin?code=). The app redeems the
+# code with the challenge's verifier, so a code caught by another app on the phone is useless.
+APP_CODE_TTL = timedelta(minutes=2)
+
+@auth.route('/api/auth/app-code', methods=['POST'])
+def app_code():
+    """{idToken, challenge} -> {code}: the sign-in page's one-time code for the app."""
+    data = request.get_json() or {}
+    challenge = data.get('challenge') or ''
+    if not re.fullmatch(r'[A-Za-z0-9_-]{43}', challenge):  # base64url SHA-256, unpadded
+        return jsonify({'error': 'Sign-in failed'}), 400
+    account = verified_account(data.get('idToken'))
+    if not account:
+        return jsonify({'error': 'Sign-in failed'}), 401
+    now = datetime.utcnow()
+    AppSignIn.query.filter(AppSignIn.expires < now).delete()
+    code = secrets.token_urlsafe(32)
+    db.session.add(AppSignIn(code=code, challenge=challenge, uid=account.uid, expires=now + APP_CODE_TTL))
+    db.session.commit()
+    return jsonify({'code': code})
+
+
+@auth.route('/api/auth/app-redeem', methods=['POST'])
+def app_redeem():
+    """{code, verifier} from the app -> the session cookie, and the account. A code works once."""
+    data = request.get_json() or {}
+    row = db.session.get(AppSignIn, str(data.get('code') or ''))
+    grant = row and (row.uid, row.challenge, row.expires)
+    if row:
+        db.session.delete(row)
+        db.session.commit()
+    verifier = str(data.get('verifier') or '').encode()
+    expected = urlsafe_b64encode(hashlib.sha256(verifier).digest()).rstrip(b'=').decode()
+    account = grant and grant[2] > datetime.utcnow() and hmac.compare_digest(expected, grant[1]) and db.session.get(Account, grant[0])
+    if not account:
+        return jsonify({'error': 'Sign-in failed'}), 401
+    return start_session(account)
 
 
 @auth.route('/api/auth/logout', methods=['POST'])

@@ -5,6 +5,8 @@
   "proxy": "http://127.0.0.1:5001",
   "dependencies": {
     "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
     "@capacitor/clipboard": "^8.0.1",
     "@capacitor/core": "^8.7.1",
     "autoprefixer": "^10.4.23",
