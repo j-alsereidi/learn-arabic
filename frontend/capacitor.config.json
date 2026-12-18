@@ -1,0 +1,9 @@
+{
+  "appId": "dev.jasem.atlas",
+  "appName": "Atlas",
+  "webDir": "build",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "CapacitorCookies": { "enabled": true }
+  }
+}

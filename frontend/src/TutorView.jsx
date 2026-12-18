@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { SquarePen, SendHorizontal, Copy, Check, Languages, BookmarkPlus, RotateCw, Loader, SquareArrowOutUpRight } from 'lucide-react';
 import { InteractiveSentence } from './InteractiveSentence';
-import { PageHeader, Guide, useGuide } from './ui';
+import { PageHeader, Guide, useGuide, copyText } from './ui';
 import { formatGloss } from './Gloss';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
@@ -33,7 +33,7 @@ const TutorMessage = ({ message, known, onToggle, onViewSentence }) => {
   const unknown = [...new Set(message.tokens.filter(t => t.lemma && !(known[t.lemma.lemma_id] ?? t.lemma.known)).map(t => t.lemma.lemma_id))];
 
   const copy = async () => {
-    await navigator.clipboard.writeText(message.arabic);
+    if (!await copyText(message.arabic)) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -88,7 +88,7 @@ const TutorView = ({ onReply, onViewSentence }) => {
   const [input, setInput] = useState('');
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState(null);
-  const [chatId, setChatId] = useState(0);
+  const [started, setStarted] = useState(false);
   const [model, setModel] = useState(() => {
     try { return localStorage.getItem(MODEL_KEY) || 'gemini'; } catch { return 'gemini'; }
   });
@@ -123,14 +123,15 @@ const TutorView = ({ onReply, onViewSentence }) => {
     }
   };
 
-  useEffect(() => {
+  const startChat = () => {
+    setStarted(true);
     chatRef.current += 1;
     setScenario('');
     setMessages([]);
     setKnown({});
     setError(null);
     request([], '');
-  }, [chatId]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
 
   useEffect(() => {
     fetch(`${API_BASE}/api/tutor/models`).then(res => res.json()).then(list => {
@@ -177,16 +178,19 @@ const TutorView = ({ onReply, onViewSentence }) => {
                 onChange={(e) => { setModel(e.target.value); try { localStorage.setItem(MODEL_KEY, e.target.value); } catch {} }}>
           {(models ?? [model]).map(id => <option key={id} value={id}>{id === 'gemini' ? 'Gemini' : id}</option>)}
         </select>
-        <button type="button" onClick={() => setChatId(id => id + 1)} className="btn-ink"><SquarePen className="w-4 h-4" />New chat</button>
+        {started && <button type="button" onClick={startChat} className="btn-ink"><SquarePen className="w-4 h-4" />New chat</button>}
       </PageHeader>
       <Guide id="tutor" {...guide} />
       {/* the workspace: the conversation in a readable column, its scene and words in the right panel */}
-      <div className="flex-1 min-h-0 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
+      {!started ? <div className="panel flex-1 flex flex-col justify-center items-center gap-7 p-5">
+        <span lang="ar" dir="rtl" className="font-arabic text-5xl">أهلاً وسهلاً</span>
+        <button className="btn-primary w-full max-w-xs min-h-14" onClick={startChat}><SquarePen size={20}/>Start conversation</button>
+      </div> : <div className="tutor-panes flex-1 min-h-0 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="panel min-h-0 flex flex-col px-4 md:px-8 pb-4">
       <div className="w-full max-w-[860px] mx-auto flex-1 min-h-0 flex flex-col">
-      {scenario && <p className="lg:hidden pt-4 text-[16px] leading-relaxed text-body flex gap-3 anim-fade"><span className="eyebrow shrink-0 pt-0.5">Scene</span>{scenario}</p>}
 
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-6 pt-6 pb-5 pr-2">
+        {scenario && <p className="lg:hidden text-[15px] leading-relaxed text-body flex gap-3"><span className="eyebrow shrink-0 pt-0.5">Scene</span>{scenario}</p>}
         {messages.map((m, i) => m.role === 'tutor'
           ? <TutorMessage key={i} message={m} known={known} onToggle={toggleKnown} onViewSentence={onViewSentence} />
           : (
@@ -219,6 +223,17 @@ const TutorView = ({ onReply, onViewSentence }) => {
         <div ref={endRef} />
       </div>
 
+      {!!chatWords.length && <details className="lg:hidden shrink-0">
+        <summary className="py-3 text-sm text-signal cursor-pointer">Words in this chat ({chatWords.length})</summary>
+        <div className="max-h-[23dvh] overflow-y-auto">
+          {chatWords.map(l => <button key={l.lemma_id} onClick={() => toggleKnown(l.lemma_id, isKnown(l))}
+            className="w-full min-h-12 flex gap-2 items-center text-sm text-left border-t border-line" aria-pressed={isKnown(l)}>
+            <span className="font-arabic text-xl">{l.plaintext}</span>
+            <span className="flex-1 truncate">{formatGloss(l.translation)}</span>
+            <span className="text-signal">{isKnown(l) ? 'Known' : 'Mark known'}</span>
+          </button>)}
+        </div>
+      </details>}
       <form onSubmit={send} className="flex shrink-0 gap-2 pt-4 border-t border-line">
         <input
           value={input}
@@ -239,7 +254,7 @@ const TutorView = ({ onReply, onViewSentence }) => {
       </form>
       </div>
       </div>
-      <aside className="hidden lg:block panel min-h-0 overflow-y-auto custom-scrollbar p-6">
+      <aside className="tutor-words hidden lg:block panel min-h-0 overflow-y-auto custom-scrollbar p-6">
         <h2 className="text-[13px] font-medium text-muted">Scene</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-body">{scenario || 'Setting the scene…'}</p>
         <h2 className="mt-8 text-[13px] font-medium text-muted">Words in this chat</h2>
@@ -260,7 +275,7 @@ const TutorView = ({ onReply, onViewSentence }) => {
           })}
         </ul>
       </aside>
-      </div>
+      </div>}
     </div>
   );
 };

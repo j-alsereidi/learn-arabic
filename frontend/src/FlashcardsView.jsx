@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
 import { Eye, Check, X, Sparkles, CalendarDays, Layers, Flame, TriangleAlert, RotateCw, Loader, GraduationCap, Trash2, BookPlus, WandSparkles } from 'lucide-react';
 import { formatGloss, Popup, WordCard } from './Gloss';
-import { PageHeader, Guide, useGuide } from './ui';
+import { PageHeader, Guide, useGuide, usePhone } from './ui';
+import { afterRemoval, newLeft, pick, reviewQueue, reviewUrl } from './reviewQueue';
+import WordSheet from './WordSheet';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
 const TZ = new Date().getTimezoneOffset();
@@ -139,24 +141,20 @@ export function streaks(history) {
   return { current, longest, total: Object.values(history).reduce((a, b) => a + b, 0) };
 }
 
-// ---- the review session: a pure step from one state to the next ----
-const newLeft = (s) => Math.max(0, Math.min(s.newPerDay - s.newToday, s.newCards.length) - s.newShown);
-function pick(s) {  // a new word after every two reviews, or whenever reviews run out
-  const fresh = { flipped: false, missed: new Set(), busy: false, error: false };
-  if (s.requeue) s = { ...s, requeue: null, reviews: [...s.reviews.slice(0, 2), s.requeue, ...s.reviews.slice(2)] };  // a miss comes back a few cards later
-  if (newLeft(s) > 0 && (s.reviews.length === 0 || s.done % 3 === 2))
-    return { ...s, ...fresh, cur: { card: s.newCards[s.newShown], isNew: true }, newShown: s.newShown + 1 };
-  if (s.reviews.length) return { ...s, ...fresh, cur: { card: s.reviews[0], isNew: false }, reviews: s.reviews.slice(1) };
-  return { ...s, ...fresh, cur: null };
-}
-
 // onTutor: go to the Tutor (offered once today's cards are done); onOpenWord: show a word on Atlas;
 // onAutoCreate: Atlas's auto-create flashcards tool
-const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
+const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate, session, startSchedule = false }) => {
+  const phone = usePhone();
+  const [schedule, setSchedule] = useState(startSchedule);
+  const [picker, setPicker] = useState(null);
+  const [replacement, setReplacement] = useState(null);
   const guide = useGuide('flashcards');
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [s, setS] = useState(null);
+  useLayoutEffect(() => {
+    if (session && s && !s.practice) session.current = s;
+  }, [s, session]);
   const ref = useRef(s); ref.current = s;
   const [swipe, setSwipe] = useState(() => window.matchMedia('(max-width: 767px), (pointer: coarse)').matches);
   const cardRef = useRef(null), drag = useRef(null), saveTimer = useRef(null);
@@ -164,6 +162,11 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
   const [diac, setDiac] = useState({});  // card key -> diacritized sentence
   const [diacReady, setDiacReady] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(null); // the card (keyOf) whose Delete was clicked once (a second click deletes)
+  useEffect(() => {
+    if (!deleteArmed) return;
+    const timeout = setTimeout(() => setDeleteArmed(null), 4000);
+    return () => clearTimeout(timeout);
+  }, [deleteArmed]);
   const [practiceState, setPracticeState] = useState(null); // free practice once you're done: null, 'loading', or 'none' to practise
   const keyOf = (c) => c.tatoeba_id != null ? `t${c.tatoeba_id}` : `s${c.sentence_id}`;
   const diacOf = (c) => c.diac ?? diac[keyOf(c)];
@@ -176,9 +179,10 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
   const refresh = () => fetch(`${API_BASE}/api/srs?tz=${TZ}`).then(r => r.json()).then(d => setData({ ...d, doneAtLoad: ref.current?.done ?? 0 }));
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/srs?tz=${TZ}`).then(r => r.json()).then(d => {
-      setData({ ...d, doneAtLoad: 0 });
-      setS(pick({ reviews: d.due, newCards: d.new, newShown: 0, newPerDay: d.newPerDay, newToday: d.newToday, done: 0 }));
+    fetch(reviewUrl(session)).then(r => r.json()).then(d => {
+      const queue = reviewQueue(d, session?.current);
+      setData({ ...d, doneAtLoad: queue.done });
+      setS(queue);
       // diacritics for today's cards (computed once per sentence, then stored); wait briefly so the first card doesn't change
       const today = [...d.due, ...d.new.slice(0, Math.max(0, d.newPerDay - d.newToday))];
       Promise.race([fetchDiac(today), new Promise(r => setTimeout(r, 3000))]).then(() => setDiacReady(true));
@@ -187,7 +191,7 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
     const onChange = (e) => setSwipe(e.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, []);
+  }, [session]);
 
   const grade = async (ok) => {
     const st = ref.current;
@@ -241,7 +245,7 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
   useEffect(() => {
     const onKey = (e) => {
       const st = ref.current;
-      if (!st?.cur || st.busy || swipe || e.target.closest?.('input, textarea, select')) return;
+      if (!st?.cur || st.busy || picker || guide.open || (phone && schedule) || e.target.closest?.('input, textarea, select, button')) return;
       const k = e.key;
       if (k === ' ') { e.preventDefault(); flip(); }
       else if (!st.flipped) { if (k === 'Enter') { e.preventDefault(); flip(); } }
@@ -259,15 +263,52 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
   // in the deck yet) isn't suggested again, and doesn't count as one of today's new words.
   const deleteCard = async () => {
     const card = ref.current?.cur?.card;
-    if (!card) return;
+    if (!card || ref.current.busy) return;
     if (deleteArmed !== keyOf(card)) return setDeleteArmed(keyOf(card));
     setDeleteArmed(null);
+    setS(p => ({ ...p, busy: true, error: false }));
     const r = await (card.sentence_id != null ? fetch(`${API_BASE}/api/delete-sentence/${card.sentence_id}`, { method: 'DELETE' })
       : fetch(`${API_BASE}/api/srs/skip`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tatoeba_id: card.tatoeba_id }) })).catch(() => null);
-    if (!r?.ok) return setS(p => ({ ...p, error: true }));
-    setS(p => pick(card.sentence_id != null ? { ...p, reviews: p.reviews.filter(c => c.sentence_id !== card.sentence_id) }
-      : { ...p, newCards: p.newCards.filter(c => c !== card), newShown: p.newShown - 1 }));
-    refresh().catch(err => console.error('Refresh failed:', err));
+    if (!r?.ok) return setS(p => ({ ...p, busy: false, error: true }));
+    setPicker({ card, removed: true });
+  };
+
+  const cardAdded = (result) => {
+    if (!result) return;
+    if (result.changedId) {
+      if (result.deleted && result.changedId === replacement?.sentence_id) setReplacement(null);
+      setPicker(p => ({ ...p, reload: true, removed: p.removed || (result.deleted && result.changedId === p.card.sentence_id) }));
+      return;
+    }
+    const { sentence, sentenceId, word } = result;
+    if (picker.removed && !replacement && sentenceId) {
+      const card = {
+        target: word.lemma_id, ar: sentence.ar, en: sentence.en, sentence_id: sentenceId,
+        cards: Math.max(1, picker.card.cards + Number(picker.card.sentence_id == null)),
+        words: sentence.words.map(([token, , id]) => [token, id, ...(word.dictionary[id] || [])]),
+      };
+      setReplacement(card);
+      setDiac(d => ({ ...d, [keyOf(card)]: undefined }));
+      fetchDiac([card]);
+    } else if (replacement) {
+      setReplacement(p => ({ ...p, cards: p.cards + 1 }));
+    } else {
+      setS(p => ({ ...p, cur: { ...p.cur, card: { ...p.cur.card, cards: p.cur.card.cards + 1 } } }));
+    }
+  };
+
+  const closePicker = () => {
+    if (picker.removed) setS(p => afterRemoval(p, replacement));
+    setPicker(null);
+    setReplacement(null);
+    if (picker.reload) {
+      fetch(reviewUrl(session)).then(r => r.json()).then(d => {
+        const queue = reviewQueue(d, ref.current);
+        setS(queue);
+        setData({ ...d, doneAtLoad: queue.done });
+        if (queue.cur) fetchDiac([queue.cur.card]);
+      }).catch(() => setFailed(true));
+    } else refresh().catch(err => console.error('Refresh failed:', err));
   };
 
   // Suggested cards for the next most frequent words, on or off: the new words in the queue follow
@@ -347,7 +388,7 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
     const el = cardRef.current;
     el.style.transition = '';
     el.style.setProperty('--ok', 0); el.style.setProperty('--miss', 0);
-    if (canGrade && Math.abs(d.dx) > 90) {
+    if (e.type === 'pointerup' && canGrade && Math.abs(d.dx) > 90 && Math.abs(d.dx) > Math.abs(e.clientY - d.y)) {
       el.style.transform = `translateX(${Math.sign(d.dx) * 600}px) rotate(${Math.sign(d.dx) * 20}deg)`;
       return grade(d.dx > 0);
     }
@@ -359,13 +400,13 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
   // (or Enter) to mark it missed.
   const words = (back) => card.words.map(([tok, id, lemma, gloss], i) => (
     <span key={i} data-i={back ? i : undefined}
-      role={back && id ? 'button' : undefined} tabIndex={back && id && !swipe ? 0 : undefined} aria-pressed={back && id ? s.missed.has(i) : undefined}
+      role={back && id ? 'button' : undefined} tabIndex={back && id && s.flipped ? 0 : undefined} aria-pressed={back && id ? s.missed.has(i) : undefined}
       onClick={back ? (e) => { if (!swipe && id) { e.stopPropagation(); toggleWord(i); } } : undefined}
       onKeyDown={back && id ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleWord(i); } } : undefined}
       className={`group/w relative inline-block min-w-11 py-1 px-1 text-center rounded transition-colors ${back && id ? 'cursor-pointer hover:bg-raised' : ''}
         ${back && s.missed.has(i) ? 'text-miss line-through decoration-2 bg-miss/10' : id === card.target ? 'text-signal' : 'text-ink'}`}>
       {diacTokens?.[i] ?? tok}
-      {back && lemma && !s.busy && (
+      {back && lemma && !s.busy && !phone && (
         <span dir="ltr" className={`${s.missed.has(i) ? '' : 'hidden group-hover/w:block group-focus/w:block'} absolute top-full left-1/2 -translate-x-1/2 mt-1 z-10 pop px-3 py-2 text-sm text-body whitespace-nowrap font-sans leading-snug no-underline`}>
           <span className="block font-arabic text-lg text-center">{lemma}</span>{firstSense(gloss)}
         </span>
@@ -376,9 +417,9 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
   const sentenceClass = `font-arabic flex flex-wrap justify-center gap-x-3 gap-y-1 leading-[1.9] ${swipe ? 'text-[28px]' : 'text-[28px] md:text-[40px]'}`;
   const glossLine = target && <div className="text-center text-signal text-lg min-h-[1.75rem]"><span className="font-arabic">{target[2]}</span> · {firstSense(target[3])}</div>;
 
-  const learning = data.learning;
+  const learning = [...data.learning].sort((a, b) => a.lemma_id - b.lemma_id);
   return (
-    <div className="lg:h-dvh lg:flex lg:flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full" style={{ overflowX: 'clip' }}>
+    <div className="review-view lg:h-dvh lg:flex lg:flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full" style={{ overflowX: 'clip' }}>
       <style>{`
         .fc-tick { display: inline-block; animation: fc-tick .35s var(--ease); }
         @keyframes fc-tick { from { transform: translateY(-.45em); opacity: 0; } }
@@ -398,10 +439,20 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
 
       <PageHeader title="Flashcards" tagline={remaining && !s.practice ? 'Get to work!' : 'You’re done for today.'} onGuide={guide.show} />
       <Guide id="flashcards" {...guide} />
+      {picker && <WordSheet id={picker.card.target} exclude={picker.card.ar} removed={picker.removed} onClose={closePicker} onChange={cardAdded} />}
+      {phone && <div className="flex items-center justify-between gap-2 shrink-0">
+        <div aria-live="polite" className="text-sm tabular-nums">
+          <b className="font-semibold">{s.practice ? 'Practice' : remaining ? remaining + ' left' : 'Today'}</b>
+          <span className="inline-flex items-center gap-1 ml-3 text-muted"><Check size={15}/>{s.done - (s.practice ? s.practiceFrom : 0)}</span>
+        </div>
+        <button className="btn-line px-3 text-sm" aria-pressed={schedule} onClick={() => setSchedule(!schedule)}>
+          {schedule ? <Layers size={16} /> : <CalendarDays size={16} />}{schedule ? 'Review' : 'Schedule'}
+        </button>
+      </div>}
       {/* the workspace: today's session in the middle, the schedule and the learning list in the right rail */}
-      <div className="lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
-      <div className="panel lg:min-h-0 lg:overflow-y-auto custom-scrollbar px-4 md:px-8 py-8">
-      <header className="mb-8">
+      <div className="review-body lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
+      <div hidden={phone && schedule} className="review-session panel lg:min-h-0 lg:overflow-y-auto custom-scrollbar px-4 md:px-8 py-8">
+      <header hidden={phone && !!cur} className="mb-8">
         <h2 className="t-h2 tabular-nums">
           {remaining ? <><Tick value={remaining} /> {plural(remaining, 'card')} {s.practice ? 'to review' : 'due today'}</> : s.done ? 'All done for today' : 'No flashcards to review'}
         </h2>
@@ -430,37 +481,44 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
 
       {cur && !diacReady && <div className="flex justify-center py-24 text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>}
       {cur && diacReady && (
-        <section className="max-w-3xl mx-auto mb-14 select-none">
+        <section className="review-stage max-w-3xl mx-auto mb-14 select-none">
           <div className="h-0.5 bg-line mb-2 overflow-hidden">
             <div className="h-full bg-ink transition-all duration-300" style={{ width: `${100 * s.done / (s.done + remaining)}%` }} />
           </div>
-          <div className="flex items-center justify-between mb-2 text-muted">
-            <span className="inline-flex items-center gap-2 tabular-nums text-[12px] tracking-wider" title="Flashcards for this word">
-              {target && <button onClick={() => onOpenWord?.(card.target)} title="Show on Atlas" aria-label="Show on Atlas" className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] font-arabic text-[22px] normal-case tracking-normal text-signal leading-none mr-1 hover:underline underline-offset-4" dir="rtl">{target[2]}</button>}
-              <Layers className="w-4 h-4" />{card.cards} {plural(card.cards, 'card')}
+          <div className="review-tools flex items-center flex-wrap justify-between mb-2 text-muted">
+            <span className="inline-flex items-center gap-2 tabular-nums text-[12px] tracking-wider min-w-0" title="Flashcards for this word">
+              {target && <button disabled={s.busy} onClick={() => onOpenWord?.(card.target)} title="Show on Atlas" aria-label="Show on Atlas" className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] font-arabic text-[22px] normal-case tracking-normal text-signal leading-none mr-1 hover:underline underline-offset-4" dir="rtl">{target[2]}</button>}
+              {card.tatoeba_id != null ? <WandSparkles aria-label="Autopilot" className="text-signal" size={18}/> :
+                <><Layers className="w-4 h-4" />{card.cards}<span className="sr-only">{plural(card.cards, 'card')}</span></>}
             </span>
             <div className="flex items-center gap-1">
               {!s.practice && (
-                <button onClick={deleteCard} onMouseLeave={() => setDeleteArmed(null)} title="Delete this card"
+                <button disabled={s.busy} onClick={deleteCard} onMouseLeave={() => { if (!swipe) setDeleteArmed(null); }} aria-label={deleteArmed === keyOf(card) ? 'Confirm deletion' : 'Delete this card'} title="Delete this card"
                         className={`inline-flex items-center gap-2 min-h-[44px] min-w-[44px] justify-center rounded-md text-sm transition-colors ${deleteArmed === keyOf(card) ? 'bg-danger text-paper px-3' : 'hover:text-danger hover:bg-raised'}`}>
-                  <Trash2 className="w-4 h-4" />{deleteArmed === keyOf(card) && 'Delete?'}
+                  <Trash2 className="w-5 h-5" />{deleteArmed === keyOf(card) && 'Delete?'}
                 </button>
               )}
-              <button onClick={() => onOpenWord?.(card.target)} title="More cards for this word" aria-label="More cards for this word" className="icon-btn"><BookPlus className="w-4 h-4" /></button>
+              <button disabled={s.busy} onClick={() => setPicker({ card })} title="More cards for this word" aria-label="More cards for this word" className="icon-btn"><BookPlus className="w-5 h-5" /></button>
               {s.practice && <button onClick={stopPractice} title="Stop reviewing" aria-label="Stop reviewing" className="icon-btn"><X className="w-4 h-4" /></button>}
             </div>
           </div>
-          <div key={s.done} ref={cardRef} className={`fc-card relative ${s.done && s.enter ? 'fc-enter-' + s.enter : ''}`} style={{ perspective: 1400, touchAction: swipe ? 'pan-y' : undefined }}
+          <div className="review-scroll" key={s.done + '-' + keyOf(card)}>
+          <div ref={cardRef} className={`fc-card relative ${s.done && s.enter ? 'fc-enter-' + s.enter : ''}`} style={{ perspective: 1400, touchAction: swipe ? 'pan-y' : undefined }}
                onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
                onClick={() => { if (!swipe) flip(); }}>
             <div className={`fc-flip cursor-pointer ${s.flipped ? 'flipped' : ''}`}>
-              <div className={face}>
-                {cur.isNew && <span className="absolute top-4 left-5 chip bg-slab text-on-slab"><Sparkles className="w-3 h-3" />New word</span>}
+              <div aria-hidden={s.flipped} className={face}>
+                {cur.isNew && <span className={`absolute top-4 left-5 chip ${card.tatoeba_id != null ? 'bg-signal text-on-signal' : 'bg-slab text-on-slab'}`}>
+                  {card.tatoeba_id != null ? <><WandSparkles size={15}/>Autopilot</> : <><Layers size={14}/>New word</>}
+                </span>}
                 <div dir="rtl" className={sentenceClass}>{words(false)}</div>
               </div>
-              <div className={`${face} fc-back`}>
+              <div aria-hidden={!s.flipped} className={`${face} fc-back`}>
                 <div dir="rtl" className={sentenceClass}>{words(true)}</div>
                 {glossLine}
+                {phone && s.missed.size > 0 && <div className="text-center text-miss text-sm">
+                  {[...s.missed].map(i => <div key={i}>{card.words[i][0]} · {firstSense(card.words[i][3])}</div>)}
+                </div>}
                 <div className="text-center text-muted text-[18px]">{card.en}</div>
               </div>
             </div>
@@ -470,30 +528,24 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
             </>}
           </div>
 
-          {swipe ? (
-            <div className="flex justify-between items-center mt-4 mx-2 text-muted">
-              {s.flipped ? <><X className="w-6 h-6 text-miss" /><Check className="w-6 h-6 text-ink" /></>
-                : <><span /><Eye className="w-6 h-6" /><span /></>}
-            </div>
-          ) : (
-            <div className="flex gap-3 justify-center mt-5 flex-wrap">
-              {!s.flipped ? <button onClick={flip} title="Space" className="fc-btn btn-ink"><Eye className="w-5 h-5" />Reveal</button>
+          </div>
+          <div className="review-grades flex gap-3 justify-center mt-5 flex-wrap">
+              {!s.flipped ? <button disabled={s.busy} onClick={flip} title="Space" className="fc-btn btn-ink"><Eye className="w-5 h-5" />Reveal</button>
                 : <>
-                  <button onClick={() => grade(false)} title="1 or ←" className="fc-btn btn border border-miss text-miss hover:bg-miss/10"><X className="w-5 h-5" />Missed</button>
-                  <button onClick={() => grade(true)} title="2 or →" className="fc-btn btn-ink"><Check className="w-5 h-5" />Correct</button>
+                  <button disabled={s.busy} onClick={() => grade(false)} title="1 or ←" className="fc-btn btn border border-miss text-miss hover:bg-miss/10"><X className="w-5 h-5" />Missed</button>
+                  <button disabled={s.busy} onClick={() => grade(true)} title="2 or →" className="fc-btn btn-ink"><Check className="w-5 h-5" />Correct</button>
                 </>}
             </div>
-          )}
           {s.error && <p role="alert" className="text-center text-danger text-sm mt-3">That review wasn't saved. Try again.</p>}
         </section>
       )}
 
       </div>
-      <aside className="panel lg:min-h-0 lg:flex lg:flex-col lg:overflow-y-auto custom-scrollbar px-4 md:px-6 py-6">
+      <aside hidden={phone && !schedule} className="review-schedule panel lg:min-h-0 lg:flex lg:flex-col lg:overflow-y-auto custom-scrollbar px-4 md:px-6 py-6">
       <div className="mb-8 shrink-0">
         <div className="flex justify-between items-end gap-3 flex-wrap mb-5">
           <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight text-ink"><CalendarDays className="w-5 h-5 text-muted" />Reviews</h2>
-          <label className="flex flex-wrap items-center gap-3 text-muted" title="New words per day">
+          <label className="daily-limit flex flex-wrap items-center gap-3 text-muted" title="New words per day">
             <Sparkles className="w-4 h-4 shrink-0" /><span className="eyebrow">New words per day</span>
             <input type="range" min="0" max="50" value={sliderNew} onChange={(e) => setDraftNew(+e.target.value)}
                    onPointerUp={(e) => commitNew(+e.target.value)} onKeyUp={(e) => commitNew(+e.target.value)} onBlur={(e) => commitNew(+e.target.value)}
@@ -520,11 +572,11 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
       {learning.length > 0 && (
         <div className="lg:flex-1 lg:min-h-0 flex flex-col">
           <h2 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight text-ink mb-4"><Layers className="w-5 h-5 text-muted" />Learning <span className="text-[15px] font-normal text-muted tabular-nums">{learning.length}</span></h2>
-          <div className="max-h-[420px] lg:max-h-none lg:flex-1 lg:min-h-[200px] overflow-y-auto custom-scrollbar -mr-2 pr-2">
+          <div className="md:max-h-[420px] lg:max-h-none lg:flex-1 lg:min-h-[200px] md:overflow-y-auto custom-scrollbar md:-mr-2 md:pr-2">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-paper"><tr className="text-left text-[12px] font-medium text-muted shadow-[inset_0_-1px_0_rgb(var(--ink))]">
                 <th className="py-2 px-2 font-semibold">Rank</th><th className="py-2 px-2 font-semibold">Word</th>
-                <th className="py-2 px-2 font-semibold">Learned</th><th className="py-2 px-2 font-semibold text-right">Due</th><th className="py-2 px-2 font-semibold text-right">Reviews</th><th className="w-7" />
+                <th className="py-2 px-2 font-semibold">Learned</th><th className="py-2 px-2 font-semibold text-right">Due</th><th className="max-md:hidden py-2 px-2 font-semibold text-right">Reviews</th><th className="w-7" />
               </tr></thead>
               <tbody>
                 {learning.map(w => (
@@ -540,7 +592,7 @@ const FlashcardsView = ({ onTutor, onOpenWord, onAutoCreate }) => {
                     </td>
                     <td className="py-2 px-2"><div className="w-14 h-1 bg-line overflow-hidden"><div className="h-full" style={{ width: `${w.L * 100}%`, background: w.L >= KNOWN_AT ? 'rgb(var(--ink))' : 'rgb(var(--signal))' }} /></div></td>
                     <td className={`py-2 px-2 text-right whitespace-nowrap tabular-nums text-[14px]  ${w.due <= 0 ? 'text-ink font-semibold' : 'text-body'}`}>{w.due <= 0 ? 'now' : 'in ' + days(w.due)}</td>
-                    <td className="py-2 px-2 text-right tabular-nums text-muted">{w.reps}</td>
+                    <td className="max-md:hidden py-2 px-2 text-right tabular-nums text-muted">{w.reps}</td>
                     <td className="py-2 pl-1">{w.lapses >= 4 && <span className="inline-flex text-muted" title={`Leech: missed ${w.lapses} times`} aria-label="Leech"><TriangleAlert className="w-4 h-4" /></span>}</td>
                   </tr>
                 ))}

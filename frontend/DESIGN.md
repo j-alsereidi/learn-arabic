@@ -1,5 +1,11 @@
 # ATLAS design
 
+## Interaction and visual hierarchy
+
+Prefer recognizable icons, color, shape and placement when they communicate a state faster than text. Pair color with another cue and give icon controls accessible names. Avoid strings of metadata separated by dots and scattered instructions. Reserve visible text for decisions, errors, or distinctions that are hard to infer visually.
+
+On phones, keep the four tools in the bottom navigation. New card opens the creator directly, with Collection one tap away. Calibrate lives in Profile after initial setup. Use one scrolling content area between the header and thumb controls. Keep the word viewer over the current task, with deck cards first and a back arrow for related words.
+
 A side rail (icons on tablets, icons with labels from 1280px up, the calligraphy rising from its foot) and side-by-side
 panes. Each tool sits in a padded, centred container (up to 1560px; Calibrate 1240px) on a lightly tinted ground, and the panes are
 white rounded panels with 20px between them. The page title is a row of its own, not a bar.
@@ -9,7 +15,7 @@ white rounded panels with 20px between them. The page title is a row of its own,
 - Flashcards: the session panel and the schedule panel side by side.
 - Library: "Your collection" (count, Sentences/Words switch, search in one header row) beside the card editor.
 - Tutor: the chat panel and the scene/words panel side by side.
-- Calibrate: twenty words as 5 by 4, a floating action bar at the bottom.
+- Calibrate shows twenty words in five columns on desktop and two on phones, with the actions at the bottom.
 
 ## The look (from the calligraphy design)
 

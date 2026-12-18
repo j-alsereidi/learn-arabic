@@ -63,9 +63,9 @@ test('Failed status keeps navigation usable and does not claim completion', asyn
 test('Manual calibration returns to the prior view', async () => {
   global.fetch = jest.fn(path => response(path.endsWith('known-count') ? { known: 20 } : { mode: 'sample', steps: [1] }));
   await act(async () => root.render(<App />));
-  await click('Atlas'); await click('Calibrate');
+  await click('Profile: Guest'); await click('Calibrate');
   expect(host.textContent).toContain('Calibration screen: false');
-  await click('Return'); expect(host.textContent).toContain('Atlas screen');
+  await click('Return'); expect(host.textContent).toContain('Your Arabic age');
 });
 
 test('Theme changes on the Profile page keep the mounted Tutor', async () => {

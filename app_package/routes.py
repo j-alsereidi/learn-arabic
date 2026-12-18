@@ -98,7 +98,10 @@ def calculate_completeness(sentence):
         token = clean_punctuation(raw_token)
         if idx in instances or not token:
             continue
-        if AnyWord.query.filter_by(plaintext=token).first():
+        exact = AnyWord.query.filter_by(plaintext=token).limit(2).all()
+        if len(exact) > 1:
+            return False
+        if exact:
             continue
         # Single fuzzy match -> valid; none or ambiguous -> incomplete
         if AnyWord.query.filter_by(prune=prune(token)).count() != 1:
@@ -443,14 +446,30 @@ def update_sentence(sentence_id):
         if not sentence:
             return jsonify({'error': 'Sentence not found'}), 404
 
-        old_length = sentence.length
+        old_text = sentence.plaintext
         sentence.plaintext = data.get('plaintext', sentence.plaintext)
         sentence.translation = data.get('translation', sentence.translation)
         sentence.target_lemma_id = data.get('target_lemma_id', sentence.target_lemma_id)
         sentence.length = len(sentence.plaintext.split())
 
-        if old_length != sentence.length:
+        if old_text != sentence.plaintext:
+            # Reuse only unchanged token links. A same-length edit can also change the lemma.
+            from difflib import SequenceMatcher
+            sentence.diac = None
+            before, after = old_text.split(), sentence.plaintext.split()
+            links = {link.index: link.word_id for link in WordInstance.query.filter_by(sentence_id=sentence_id)}
+            preserved = {b+j: links[a+j] for a, b, n in SequenceMatcher(None, before, after).get_matching_blocks()
+                         for j in range(n) if a+j in links}
             WordInstance.query.filter_by(sentence_id=sentence_id).delete()
+            for idx, token in enumerate(after):
+                wid = preserved.get(idx)
+                if wid is None:
+                    matches = AnyWord.query.filter_by(plaintext=clean_punctuation(token)).limit(2).all()
+                    if len(matches) == 1:
+                        wid = matches[0].word_id
+                if wid is not None:
+                    db.session.add(WordInstance(sentence_id=sentence_id, index=idx, word_id=wid))
+            db.session.flush()
 
         update_sentence_completeness(sentence)
         db.session.commit()

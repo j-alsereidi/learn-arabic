@@ -16,7 +16,7 @@
   --font-ui: Manrope; --font-ar: Amiri;
   --ground: radial-gradient(120% 90% at 0% 0%, #eef2fd 0%, #f6f7fa 55%, #f4f4f4 100%);
   --callig-blend: multiply; --callig-filter: brightness(.52) contrast(25); --callig-opacity: .1;
-  --map-known: #111111; --map-unknown: #e4e6ec; --map-outline: #ffffff; --map-focus: #1a4be0;
+  --map-learning: #2463dc; --map-ready: #cf7900; --map-known: #111111; --map-unknown: #e4e6ec; --map-outline: #ffffff; --map-focus: #1a4be0;
   --calendar-empty: #eeeeee; --calendar-today: #111111;
   --past-1: #b7e4c7; --past-2: #74c69d; --past-3: #2f9e5b; --past-4: #17663a;
   --future-1: #e2e2e2; --future-2: #d2d2d2; --future-3: #bdbdbd; --future-4: #a3a3a3;
@@ -30,7 +30,7 @@
   --card-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 12px 32px -14px rgb(0 0 0 / .6);
   --ground: radial-gradient(120% 90% at 0% 0%, #1b2140 0%, #161719 60%, #141414 100%);
   --callig-blend: screen; --callig-filter: brightness(.52) contrast(25) invert(1); --callig-opacity: .1;
-  --map-known: #f5f5f3; --map-unknown: #2c2e35; --map-outline: #111111; --map-focus: #7c98ff;
+  --map-learning: #719dff; --map-ready: #f8b345; --map-known: #f5f5f3; --map-unknown: #2c2e35; --map-outline: #111111; --map-focus: #7c98ff;
   --calendar-empty: #262626; --calendar-today: #f5f5f3;
   --past-1: #14432a; --past-2: #1d6b3e; --past-3: #2fa35c; --past-4: #6fd696;
   --future-1: #2e2e2e; --future-2: #393939; --future-3: #474747; --future-4: #585858;
@@ -97,7 +97,11 @@
   .tutor-view { height: calc(100dvh - 11rem - env(safe-area-inset-bottom, 0px)); min-height: 26rem; }
   .vocabulary-ruler:focus-within { outline: 2px solid rgb(var(--focus)); outline-offset: 8px; border-radius: 6px; }
   .vocabulary-reset.invisible:not(.is-stacked) { position: absolute; }
-  .library-collection table { min-width: 640px; }
+  .library-collection { container-type: inline-size; }
+  .library-collection table { overflow-wrap: anywhere; }
+  @container (max-width: 650px) {
+    .library-collection :is(td,th) { padding-inline: 6px; }
+  }
   .sentence-editor-content { display: flex; flex-direction: column; }
   @media (min-width: 768px) { .tutor-view { height: 100dvh; } }
   @media (min-width: 1024px) {
@@ -159,7 +163,7 @@ html { scroll-padding-top: 80px; }
 
 /* The background photograph (Profile page): laid behind the open tool and washed with the paper colour, so the
    page titles on it still read; the panels turn to frosted glass over it. */
-html[data-bg] .app-ground { --wash: rgb(var(--paper) / .58); background: linear-gradient(var(--wash), var(--wash)), var(--app-bg) center / cover fixed; }
+html[data-bg] .app-ground { --wash: rgb(var(--paper) / .72); background: linear-gradient(var(--wash), var(--wash)), var(--app-bg) center / cover no-repeat; }
 @property --wash { syntax: '<color>'; inherits: false; initial-value: transparent; }
 html[data-bg] .app-ground .app-main { background: transparent; }
 /* Plain (Profile page, the default): a ground so faint the page reads flat at first glance; rough plaster in light
@@ -197,7 +201,7 @@ html[data-bg] .app-ground .app-main .panel { background: rgb(var(--paper) / .82)
 .profile-num { display: block; font-size: clamp(44px, 4vw, 64px); line-height: .95; font-weight: 500; letter-spacing: -0.05em; color: rgb(var(--ink)); font-variant-numeric: tabular-nums; margin-bottom: 6px; }
 .profile-tile-signal { background: rgb(var(--signal)); color: rgb(var(--on-signal) / .8); }
 .profile-tile-signal .profile-num { color: rgb(var(--on-signal)); }
-.profile-weeks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(10px, 1fr); gap: 4px;
+.profile-weeks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: clamp(1px, .23vw, 4px);
   overflow-x: auto; padding: 2px; direction: rtl; }  /* rtl: a screen too narrow for the year keeps its latest weeks */
 .profile-weeks i { display: block; aspect-ratio: 1; border-radius: 3px; direction: ltr; }
 /* Choices (theme, background, fonts): a card that lifts, the picked one ringed in the signal colour */
@@ -230,7 +234,13 @@ html[data-bg] .app-ground .app-main .panel { background: rgb(var(--paper) / .82)
 .legend-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 999px; flex: none; }
 .legend-target { background: transparent; border-radius: 0; border-bottom: 2px solid rgb(var(--signal)); height: 8px; }
 
-.custom-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+.map-key { display: flex; gap: 12px; font-size: 13px; color: rgb(var(--body)); }
+.map-key span { display: flex; align-items: center; gap: 5px; }
+.map-key i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(var(--ink)/.12); }
+@media (max-width: 550px), (min-width: 1024px) and (max-width: 1199px) {
+  .map-key { display: grid; grid-template-columns: repeat(2, auto); font-size: 12px; gap: 3px 10px; }
+}
+.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 4px; }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgb(var(--muted)); }

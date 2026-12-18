@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Check, Flame, LogIn, LogOut, Moon, Sun, Trophy } from 'lucide-react';
+import { ArrowRight, Check, Gauge, Flame, LogIn, LogOut, Moon, Sun, Trophy } from 'lucide-react';
 import ProgressHero from './ProgressHero';
 import { Popup, WordCard } from './Gloss';
 import { PictureTile, usePictureColour } from './ProfilePill';
@@ -256,7 +256,7 @@ const Personalise = () => {
 
 // ---- Account ----
 const Account = ({ user, onUser, onSignIn }) => (
-  <Section title={user ? 'Your account' : 'Save your progress'}>
+  <Section title={user ? 'Your account' : onSignIn ? 'Save your progress' : 'Guest preview'}>
     {user ? (
       <div className="grid gap-4 max-w-xl">
         <div className="flex items-center gap-4">
@@ -266,7 +266,7 @@ const Account = ({ user, onUser, onSignIn }) => (
         </div>
         {user.twilio_number && <div className="-mx-4 border-b border-line"><SmsSetting user={user} onUser={onUser} /></div>}
       </div>
-    ) : (
+    ) : !onSignIn ? <p className="text-body">This local preview saves your words for this browser session only.</p> : (
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
         <p className="text-[16px] text-body max-w-xl">As a guest, your words are saved in this browser session only. Sign in to keep them and use them on other devices.</p>
         <button type="button" onClick={onSignIn} className="btn-primary"><LogIn className="w-4 h-4" />Sign in or create an account</button>
@@ -276,7 +276,7 @@ const Account = ({ user, onUser, onSignIn }) => (
 );
 
 // ---- The Profile page ----
-const ProfileView = ({ user, onUser, onGo, onSignIn }) => {
+const ProfileView = ({ calibrationCue, user, onUser, onGo, onSignIn }) => {
   const [atlas, setAtlas] = useState(null), [occ, setOcc] = useState(null), [srs, setSrs] = useState(null);
   useEffect(() => {
     fetch(`${API}/api/atlas`).then(r => r.json()).then(d => typeof d?.states === 'string' && setAtlas(d)).catch(() => {});
@@ -288,11 +288,11 @@ const ProfileView = ({ user, onUser, onGo, onSignIn }) => {
   const known = useMemo(() => (states ? [...states].filter(c => c === 'k').length : null), [states]);
 
   return (
-    <div className="px-4 md:px-8 lg:px-10 py-5 lg:py-8 max-w-[1320px] mx-auto w-full grid grid-cols-[minmax(0,1fr)] gap-5">
+    <div className="profile-view px-4 md:px-8 lg:px-10 py-5 lg:py-8 max-w-[1320px] mx-auto w-full grid grid-cols-[minmax(0,1fr)] gap-5">
       <h1 className="sr-only">Your profile</h1>
       <Hero user={user} model={model} known={known} onGo={onGo} />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <Section title="Your Arabic age">
+        <Section title="Your Arabic age" aside={<button onClick={() => onGo('calibrate')} aria-label="Calibrate" className="btn-line px-3"><Gauge size={18}/>{calibrationCue || 'Calibrate'}</button>}>
           <ProgressHero states={states} occ={occ} onCalibrate={() => onGo('calibrate')} stacked />
         </Section>
         <Milestones model={model} onGo={onGo} />

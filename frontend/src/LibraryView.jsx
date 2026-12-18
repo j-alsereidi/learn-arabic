@@ -1,13 +1,14 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Clipboard } from '@capacitor/clipboard';
 import {
-  BookOpen,
+  ClipboardPaste, Library, BookOpen, Layers,
   Type,
   Trash2,
   Save,
   Languages,
   Edit3,
   CheckCircle2,
-  XCircle,
   AlertCircle,
   Loader,
   ArrowDown,
@@ -21,7 +22,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { formatGloss, Popup, WordCard } from './Gloss';
-import { PageHeader, Guide, useGuide } from './ui';
+import { PageHeader, Guide, useGuide, usePhone } from './ui';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
 
@@ -37,7 +38,7 @@ const stripDiacritics = (text) => {
 
 const KnownBadge = ({ known }) => (
   <span className={`chip ${known ? 'bg-slab text-on-slab' : 'bg-raised text-body'}`}>
-    {known ? 'Known' : 'Learning'}
+    {known ? 'Known' : 'Unknown'}
   </span>
 );
 
@@ -66,7 +67,12 @@ const TableRow = ({ data, columns, onClick, isActive, className = "", rowRef }) 
 // --- MAIN LIBRARY COMPONENT (Refactored logic from previous App) ---
 // Opens on a new-flashcard creator; picking a sentence opens it in the editor. focusSentenceId: open that one
 // (e.g. the Tutor's "view flashcard"); onOpenWord: show a lemma on Atlas.
-const LibraryView = ({ focusSentenceId, onOpenWord }) => {
+const LibraryView = ({ focusSentenceId, onOpenWord, draft }) => {
+  const fallbackDraft = useRef({ ar: '', en: '' });
+  const pending = draft || fallbackDraft;
+  const arabicInput = useRef(null);
+  const [pasteHint, setPasteHint] = useState('');
+  const [creatingCard, setCreatingCard] = useState(false);
   const guide = useGuide('library');
   // Data State
   const [sentences, setSentences] = useState([]);
@@ -80,11 +86,11 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
   const [activeTab, setActiveTab] = useState('sentences');
   const [selectedSentenceId, setSelectedSentenceId] = useState(null);
   const [highlightedWordId, setHighlightedWordId] = useState(null);
-  const [translationInput, setTranslationInput] = useState("");
+  const [translationInput, setTranslationInput] = useState(pending.current.en);
   const [isTranslating, setIsTranslating] = useState(false);
 
   const [isEditingSentence, setIsEditingSentence] = useState(false);
-  const [editingSentenceText, setEditingSentenceText] = useState("");
+  const [editingSentenceText, setEditingSentenceText] = useState(pending.current.ar);
 
   const [isStaging, setIsStaging] = useState(false);
   const [isProcessingWords, setIsProcessingWords] = useState(false);
@@ -136,20 +142,49 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
     fetchData();
   }, [fetchData]);
 
+  const phone = usePhone();
+  const [editorOpen, setEditorOpen] = useState(true);
+  const showEditor = editorOpen && !isStaging;
   const editorRef = useRef(null);
   const scrollToEditor = () => editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); // the app scrolls <main>, not the window
 
-  // Back to the new-flashcard creator, with an empty draft
+  useEffect(() => {
+    if (!selectedSentenceId) pending.current = { ar: editingSentenceText, en: translationInput };
+  }, [pending, selectedSentenceId, editingSentenceText, translationInput]);
+
+  const pasteArabic = async () => {
+    const field = arabicInput.current;
+    if (!field) return;
+    const { selectionStart, selectionEnd, value } = field;
+    setPasteHint('');
+    try {
+      const text = Capacitor.isNativePlatform()
+        ? (await Clipboard.read()).value
+        : await navigator.clipboard.readText();
+      if (!field.isConnected || field.value !== value) return;
+      if (!text?.trim()) { setPasteHint('No text to paste.'); return; }
+      const end = selectionStart + text.length;
+      setEditingSentenceText(value.slice(0, selectionStart) + text + value.slice(selectionEnd));
+      requestAnimationFrame(() => field.setSelectionRange(end, end));
+    } catch {
+      field.focus();
+      setPasteHint(phone ? 'Touch and hold the Arabic field, then tap Paste.' : 'Press Ctrl+V or ⌘V to paste.');
+    }
+  };
+
+  // Browse and edit saved cards without losing an unfinished new card.
   const closeSentence = () => {
+    setEditorOpen(true);
     setSelectedSentenceId(null);
+    setPasteHint('');
     setIsEditingSentence(false);
     setIsEditingWord(false);
-    setEditingSentenceText("");
-    setTranslationInput("");
+    setEditingSentenceText(pending.current.ar);
+    setTranslationInput(pending.current.en);
   };
 
   useEffect(() => {
-    if (focusSentenceId) { setSelectedSentenceId(focusSentenceId); setIsEditingSentence(false); setIsEditingWord(false); }
+    if (focusSentenceId) { setEditorOpen(true); setSelectedSentenceId(focusSentenceId); setIsEditingSentence(false); setIsEditingWord(false); }
   }, [focusSentenceId]);
 
   const selectedSentence = sentences.find(s => s.sentence_id === selectedSentenceId);
@@ -205,12 +240,13 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
         }
 
         const cleanToken = token.replace(/[؟،!.,;:]/g, '');
-        const exactMatch = words.find(w => w.plaintext === cleanToken || w.plaintext === token);
-        if (exactMatch) {
+        const exactMatches = words.filter(w => w.plaintext === cleanToken || w.plaintext === token);
+        if (exactMatches.length > 1) return { text: token, status: 'ambiguous', candidates: exactMatches, index };
+        if (exactMatches.length) {
             return {
                 text: token,
                 status: 'exact',
-                wordData: exactMatch,
+                wordData: exactMatches[0],
                 index
             };
         }
@@ -326,8 +362,10 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
   const openSentence = (id, scroll = true) => {
     setIsEditingSentence(false);
     setIsEditingWord(false);
+    setDeleteConfirmSentence(false);
+    setEditorOpen(true);
     setSelectedSentenceId(id);
-    if (scroll) scrollToEditor();
+    if (scroll && !phone) scrollToEditor();
   };
   const handleSentenceSelect = (s) => openSentence(s.sentence_id);
 
@@ -520,6 +558,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
         await fetchData();
         setIsStaging(false);
         setStagedWords([]);
+        requestAnimationFrame(() => editorRef.current?.querySelector('.needs-choice')?.scrollIntoView({ block: 'center' }));
       }
     } catch (err) {
       console.error("Error confirming words:", err);
@@ -638,6 +677,8 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
   };
 
   const handleCreateSentence = async () => {
+    if (creatingCard) return;
+    setCreatingCard(true);
     try {
         const response = await fetch(`${API_BASE}/api/create-sentence`, {
             method: 'POST',
@@ -651,6 +692,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
         if (result.success) {
             setIsEditingSentence(false);
             await fetchData();
+            if (!selectedSentenceId) pending.current = { ar: '', en: '' };
             setSelectedSentenceId(result.sentence_id);
         } else {
             alert("Failed to create sentence.");
@@ -658,7 +700,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
     } catch (err) {
         console.error(err);
         alert("Error creating sentence");
-    }
+    } finally { setCreatingCard(false); }
   };
 
   // --- Render (Component Scoped) ---
@@ -792,7 +834,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
             {editingWordId && (
               <button
                 onClick={handleDeleteWordClick}
-                onMouseLeave={() => setDeleteConfirmWord(false)}
+                onMouseLeave={() => { if (!phone) setDeleteConfirmWord(false); }}
                 className={`btn ${deleteConfirmWord ? 'bg-danger text-paper' : 'border border-line text-body hover:text-danger hover:border-danger'}`}
               >
                 <Trash2 className="w-4 h-4" />
@@ -822,7 +864,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
   );
 
   const SentenceEditor = () => {
-    if (loading && sentences.length === 0) {
+    if (loading && sentences.length === 0 && selectedSentenceId) {
        return (
         <div className="flex flex-col items-center justify-center h-64 text-muted border border-dashed border-line rounded-lg">
           <Loader className="w-6 h-6 mb-4 animate-spin" />
@@ -847,28 +889,31 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
     const creating = !selectedSentence;
 
     return (
-      <div className="panel p-5 sm:p-7 relative">
+      <div className={`panel p-5 sm:p-7 relative ${creating ? 'card-creator' : ''}`}>
 
         <div className="sentence-editor-content relative z-10 gap-4">
           <div className="flex justify-between items-center">
              <h2 className="text-ink text-[22px] font-semibold tracking-tight">
-               {creating ? "New flashcard" : isEditingSentence ? "Editing Sentence Text" : `Editing Sentence #${selectedSentence.sentence_id}`}
+               {creating ? (phone ? "New card" : "New flashcard") : isEditingSentence ? "Editing Sentence Text" : `Editing Sentence #${selectedSentence.sentence_id}`}
              </h2>
+             {creating && phone && <button className="btn-line px-3" onClick={() => setEditorOpen(false)}><Library size={18}/>Collection</button>}
              {!creating && (
-               <button onClick={closeSentence} title="New flashcard" aria-label="Close" className="icon-btn -mr-2">
+               <button onClick={closeSentence} title={phone ? "Close" : "New flashcard"} aria-label="Close" className="icon-btn md:-mr-2">
                  <X className="w-5 h-5" />
                </button>
              )}
           </div>
 
-          <div><label htmlFor="library-arabic" className="field-label">Arabic text</label>
+          <div><div className="flex items-center justify-between mb-1">
+            <label htmlFor="library-arabic" className="field-label mb-0">Arabic text</label>
+          </div>
           <div className="bg-paper rounded-md p-5 min-h-[112px] flex items-center justify-center border border-line focus-within:border-ink transition-colors" dir="rtl">
             {isEditingSentence || creating ? (
                 /* EDIT / CREATE MODE: TEXTAREA */
                 <textarea
-                    id="library-arabic"
+                    id="library-arabic" ref={arabicInput}
                     value={editingSentenceText}
-                    onChange={(e) => setEditingSentenceText(e.target.value)}
+                    onChange={(e) => { setEditingSentenceText(e.target.value); setPasteHint(''); }}
                     className="w-full h-24 bg-transparent text-[28px] leading-[1.8] font-arabic text-ink text-center outline-none border-none resize-none focus:ring-0 focus-visible:outline-none"
                     placeholder="اكتب جملة…"
                     autoFocus={!creating}
@@ -900,13 +945,13 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                             inline-block min-w-11 text-center px-2 py-1 rounded transition-colors duration-200 relative border-b-2
                             ${isFound
                             ? `cursor-pointer hover:bg-raised ${isUnknown ? 'text-miss' : ''} ${highlightedWordId === token.wordData?.word_id ? 'bg-raised border-ink' : isTarget ? 'border-miss' : 'border-line'}`
-                            : 'cursor-pointer text-muted border-dashed border-muted hover:bg-raised'
+                            : isAmbiguous ? 'needs-choice cursor-pointer' : 'cursor-pointer text-muted border-dashed border-muted hover:bg-raised'
                             }
                         	`
 
 												}
                         >
-                        {token.text}
+                        {token.text}{isAmbiguous && <ChevronLeft size={19} className="inline-block rotate-[-90deg] mr-1" aria-label="Choose meaning" />}
                         </span>
                     </Tooltip>
                     );
@@ -914,7 +959,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                 </div>
             )}
           </div>
-
+          {creating && pasteHint && <p role="status" className="mt-2 text-sm text-body">{pasteHint}</p>}
           </div>
           <div className="flex justify-start">
             <button
@@ -942,7 +987,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                 /* CREATE MODE FOOTER */
                 <button
                     onClick={handleCreateSentence}
-                    disabled={!editingSentenceText.trim()}
+                    disabled={!editingSentenceText.trim() || creatingCard}
                     className={`${editingSentenceText.trim() ? 'btn-primary' : 'btn-line'} ml-auto px-5`}
                 >
                     <BookPlus className="w-4 h-4" />
@@ -981,7 +1026,7 @@ const LibraryView = ({ focusSentenceId, onOpenWord }) => {
                     {/* Delete Button with Safety Catch */}
                     <button
                         onClick={handleDeleteSentenceClick}
-                        onMouseLeave={() => setDeleteConfirmSentence(false)}
+                        onMouseLeave={() => { if (!phone) setDeleteConfirmSentence(false); }}
                         className={`btn ${deleteConfirmSentence ? 'bg-danger text-paper' : 'border border-line text-body hover:text-danger hover:border-danger'}`}
                     >
                         <Trash2 className="w-4 h-4" />
@@ -1116,31 +1161,34 @@ className="btn-line"
 
   // Render return for LibraryView
   return (
-    <div className="lg:h-dvh lg:flex lg:flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full">
+    <div className="library-view lg:h-dvh lg:flex lg:flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full">
       <PageHeader title="Library" tagline="Your own sentences, as cards." onGuide={guide.show} />
       <Guide id="library" {...guide} />
       {AmbiguityModal()}
 
       {/* the workspace: the collection fills the left, the open card's editor holds the right (first on a phone) */}
-      <div className="lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_520px]">
-      <section ref={editorRef} className="lg:order-2 lg:min-h-0 lg:overflow-y-auto custom-scrollbar scroll-mt-24">
+      <div className="library-panes lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_520px]">
+      <section hidden={phone && !showEditor} ref={editorRef} className={`lg:order-2 lg:min-h-0 lg:overflow-y-auto custom-scrollbar scroll-mt-24 ${!selectedSentence && !isEditingWord ? 'creating-card' : ''}`}>
+        {phone && selectedSentenceId && <button className="btn-ghost px-2 mb-1" onClick={() => setEditorOpen(false)}><ChevronLeft size={18} />Collection</button>}
         {SentenceEditor()}
+        {!selectedSentence && !isEditingWord && <button type="button" onClick={pasteArabic} disabled={creatingCard} className="paste-card btn-primary w-full shrink-0 min-h-14 mt-3"><ClipboardPaste size={22}/>Paste clipboard</button>}
       </section>
 
-      <section className="library-collection panel lg:order-1 overflow-hidden flex flex-col h-[620px] lg:h-auto lg:min-h-0 relative">
+      <section hidden={phone && showEditor} className="library-collection panel lg:order-1 overflow-hidden flex flex-col h-[620px] lg:h-auto lg:min-h-0 relative">
         {isStaging ? (
           StagingArea()
         ) : (
           <>
             {/* The collection's header: its name and count, the Sentences/Words switch and the search, in one row */}
-            <div className="px-5 pt-5 pb-4 border-b border-line flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div className="collection-tools px-5 pt-5 pb-4 border-b border-line flex flex-wrap items-end gap-x-4 gap-y-3">
             <div className="mr-auto">
-              <h2 className="t-h3">Your collection</h2>
+              <h2 className="t-h3 max-md:hidden">Your collection</h2>
               {!loading && (() => {
                 const [shown, total, noun] = activeTab === 'sentences' ? [visibleSentences.length, sentences.length, 'card'] : [visibleWords.length, targetWords.length, 'word'];
                 return <p className="mt-1 text-[14px] text-muted"><b className="font-medium text-ink tabular-nums">{shown.toLocaleString('en-US')}</b>{q && ` of ${total.toLocaleString('en-US')}`} {total === 1 && !q ? noun : noun + 's'}</p>;
               })()}
             </div>
+            {phone && <button className="btn-ghost order-first px-2 mr-auto" onClick={closeSentence}><ChevronLeft size={18} />New card</button>}
             <div className="nav-track">
               {[
                 { id: 'sentences', label: 'Sentences', icon: Type },
@@ -1161,7 +1209,7 @@ className="btn-line"
 
             <div className="relative w-full sm:w-64">
               <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your cards" aria-label="Search your cards"
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your cards" aria-label="Search your cards"
                      onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}
                      className="field py-2 pl-9 text-sm bg-surface border-transparent focus:bg-paper" />
             </div>
@@ -1178,6 +1226,29 @@ className="btn-line"
 
               {!loading && (
                 <>
+                  {phone ? <>
+                    {activeTab === 'sentences' ? visibleSentences.map(s => (
+                      <button key={s.sentence_id} onClick={() => handleSentenceSelect(s)} className="text-left block w-full border-b border-line py-3">
+                        <span dir="rtl" lang="ar" className="block text-right font-arabic text-[23px] leading-relaxed break-words">
+                          {s.plaintext.split(' ').map((t, i) => <span key={i} className={targetTokens[s.sentence_id]?.has(i) ? 'text-signal' : ''}>{i ? ' ' : ''}{t}</span>)}
+                        </span>
+                        <span className="block text-sm text-body break-words">{s.translation}</span>
+                        {!s.complete && <Languages size={16} aria-label="Needs analysis" className="text-miss mt-1" />}
+                      </button>
+                    )) : visibleWords.map(t => (
+                      <div key={t.word.word_id} className="flex items-center gap-3 border-b border-line">
+                        <button className="flex-1 min-w-0 text-left py-3" onClick={() => handleWordRowClick(t)}>
+                          <span className="text-sm text-body block truncate">{t.word.translation || formatGloss(lemmaOf(t.word)?.translation)}</span>
+                          <span className="inline-flex items-center gap-1 text-sm text-muted"><Layers size={15}/>{t.sentenceIds.length}
+                            <KnownBadge known={lemmaOf(t.word)?.known} />
+                          </span>
+                        </button>
+                        <button className="min-w-11 min-h-11 text-signal font-arabic text-[24px]" title="Show on Atlas" onClick={() => onOpenWord?.(t.word.lemma_id)}>{t.word.plaintext}</button>
+                      </div>
+                    ))}
+                    {!(activeTab === 'sentences' ? visibleSentences : visibleWords).length &&
+                      <p className="py-10 text-center text-muted">{q ? 'No matches. Try another search.' : 'Your collection is empty. Add a card here or choose a sentence in Atlas.'}</p>}
+                  </> : <>
                   {/* Sentences Table */}
                   {activeTab === 'sentences' && (
                     <table className="w-full text-left border-collapse">
@@ -1205,7 +1276,7 @@ className="btn-line"
                               { key: 'length', render: d => <span className="tabular-nums text-xs text-muted">{d.length} words</span> },
                               { key: 'complete', render: d => (
                                 <div className="flex items-center gap-2">
-                                   {d.complete ? <CheckCircle2 className="w-4 h-4 text-ink" /> : <XCircle className="w-4 h-4 text-muted" />}
+                                   {d.complete ? <CheckCircle2 className="w-4 h-4 text-ink" /> : <Languages aria-label="Needs analysis" className="w-4 h-4 text-miss" />}
                                   <span className={d.complete ? "text-ink" : "text-muted"}>{d.complete ? "Yes" : "No"}</span>
                                 </div>
                               )}
@@ -1252,6 +1323,7 @@ className="btn-line"
                     </table>
                   )}
 
+                  </>}
                 </>
               )}
             </div>

@@ -29,9 +29,46 @@ export const MotionToggle = () => {
   );
 };
 
+// Clipboard API requires HTTPS. The local HTTP preview can still copy from a selection.
+export async function copyText(text, parent = document.body) {
+  if (navigator.clipboard) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+  }
+  const field = document.createElement('textarea');
+  field.readOnly = true;
+  field.value = text;
+  field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+  parent.appendChild(field);
+  field.select();
+  try { return document.execCommand('copy'); } catch { return false; } finally { field.remove(); }
+}
+
+export const MobileActions = React.createContext(null);
+export function usePhone() {
+  const query = '(max-width: 767px)';
+  const [phone, setPhone] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.(query);
+    const update = () => setPhone(mq.matches);
+    mq?.addEventListener('change', update);
+    return () => mq?.removeEventListener('change', update);
+  }, []);
+  return phone;
+}
+
 // ---- Toolbar: each tool's top bar, as in a desktop app. The title at the left, the tool's own controls (search,
 // New chat) in the middle, the guide and a close X at the right; the calligraphy faint at its right end. ----
-export const PageHeader = ({ title, tagline, onGuide, onClose, children }) => (
+export const PageHeader = ({ title, tagline, onGuide, onClose, children }) => {
+  const slot = React.useContext(MobileActions);
+  if (slot) return <>
+    <h1 className="sr-only">{title}</h1>
+    {createPortal(<>
+      {onGuide && <button type="button" aria-label="Watch the guide" onClick={onGuide} className="icon-btn"><CirclePlay className="w-5 h-5" /></button>}
+      {onClose && <button type="button" aria-label="Close" onClick={onClose} className="icon-btn"><X className="w-5 h-5" /></button>}
+    </>, slot)}
+    {children && <div className="flex items-center gap-2">{children}</div>}
+  </>;
+  return (
   <header className="relative isolate shrink-0 flex flex-wrap items-center gap-x-6 gap-y-3 min-h-[48px]">
     <div className="min-w-0 flex items-baseline gap-3 anim-rise">
       <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em] text-ink whitespace-nowrap">{title}</h1>
@@ -45,7 +82,8 @@ export const PageHeader = ({ title, tagline, onGuide, onClose, children }) => (
       </div>
     )}
   </header>
-);
+  );
+};
 
 // ---- Demos: looping explainers of each tool, shared by the landing page and the guides (keyframes in index.css).
 // Drawn on a 4px grid inside a 320×192 frame. ----
@@ -133,7 +171,7 @@ export const Demo = ({ kind, className = '' }) => {
 // ---- Guides: a short walkthrough per tool. Opens by itself the first time, never takes focus. ----
 const seenKey = (id) => `atlas.guide.${id}`;
 export function useGuide(id) {
-  const [open, setOpen] = useState(() => { try { return !localStorage.getItem(seenKey(id)); } catch { return false; } });
+  const [open, setOpen] = useState(() => { try { return !window.matchMedia?.('(max-width: 767px)').matches && !localStorage.getItem(seenKey(id)); } catch { return false; } });
   const close = () => { setOpen(false); try { localStorage.setItem(seenKey(id), '1'); } catch { /* storage blocked: it just shows again */ } };
   return { open, show: () => setOpen(true), close };
 }
@@ -186,6 +224,7 @@ export const GUIDES = {
 };
 
 export const Guide = ({ id, open, close }) => {
+  const phone = usePhone();
   const { steps, done } = GUIDES[id];
   const [i, setI] = useState(0);
   const primary = useRef(null), box = useRef(null), touch = useRef(null);
@@ -226,7 +265,7 @@ export const Guide = ({ id, open, close }) => {
           <button type="button" onClick={close} aria-label="Close guide" title="Close" className="icon-btn"><X className="w-5 h-5" /></button>
         </div>
         <div key={i} className="anim-fade" style={{ transform: drag ? `translateX(${drag}px)` : undefined, transition: drag ? 'none' : 'transform .25s var(--ease)' }}>
-          {step.demo || step.keys ? <div className="grid place-items-center min-h-[260px] sm:min-h-[340px] bg-raised/60 border-b border-line px-6 pt-14 pb-8">
+          {step.demo || (step.keys && !phone) ? <div className="grid place-items-center min-h-[260px] sm:min-h-[340px] bg-raised/60 border-b border-line px-6 pt-14 pb-8">
             {step.demo
               ? <Demo kind={step.demo} className="[&>div]:max-[400px]:[zoom:.85] [&>div]:max-[360px]:[zoom:.72] [&>div]:sm:[zoom:1.6]" />
               : (
@@ -240,10 +279,10 @@ export const Guide = ({ id, open, close }) => {
             <p className="mt-3 text-[18px] leading-relaxed text-body max-w-[52ch]">{step.body}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 px-6 sm:px-8 py-6">
-          <span className="flex gap-1 mr-auto" aria-hidden="true">{steps.map((_, k) => <i key={k} className={`h-1 transition-all duration-300 ${k === i ? 'w-6 bg-ink' : 'w-2 bg-line'}`} />)}</span>
-          {i > 0 && <button type="button" onClick={() => setI(i - 1)} className="btn-ghost"><ArrowLeft className="w-4 h-4" />Back</button>}
-          <button ref={primary} type="button" onClick={() => (last ? close() : setI(i + 1))} className="btn-ink">{last ? done : <>Next<ArrowRight className="w-4 h-4" /></>}</button>
+        <div className="flex items-center gap-2 px-3 sm:px-8 py-6">
+          <span className="flex gap-1 mr-auto max-sm:[&>i]:hidden" aria-hidden="true">{steps.map((_, k) => <i key={k} className={`h-1 transition-all duration-300 ${k === i ? 'w-6 bg-ink' : 'w-2 bg-line'}`} />)}</span>
+          {i > 0 && <button type="button" onClick={() => setI(i - 1)} className="btn-ghost"><ArrowLeft className="w-4 h-4" /><span className="max-sm:sr-only">Back</span></button>}
+          <button ref={primary} type="button" onClick={() => (last ? close() : setI(i + 1))} className="btn-ink">{last ? (phone ? 'Done' : done) : <>Next<ArrowRight className="w-4 h-4" /></>}</button>
         </div>
       </section>
     </div>,

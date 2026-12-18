@@ -305,7 +305,7 @@ const Landing = ({ onStart, onSignIn, returning = false }) => {
             <MotionToggle /><span className="hidden sm:flex items-center"><AppearanceControl /></span>
             {returning
               ? cta('btn-ink max-sm:hidden')
-              : <><button onClick={onSignIn} className="btn-ghost">Sign in</button>{cta('btn-primary max-sm:hidden')}</>}
+              : <>{onSignIn ? <button onClick={onSignIn} className="btn-ghost">Sign in</button> : <span className="text-sm text-muted">Guest preview</span>}{cta('btn-primary max-sm:hidden')}</>}
           </div>
         </div>
       </header>

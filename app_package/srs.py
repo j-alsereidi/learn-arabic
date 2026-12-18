@@ -23,7 +23,7 @@ from datetime import datetime, timedelta
 from flask import Blueprint, jsonify, request
 from .extensions import db
 from .models import AnyWord, Lemma, LemmaState, Review, Sentence, Setting, TatoebaDiac, TatoebaSentence, WordInstance, bare, lemma_state
-from .atlas import align, assign_targets, comprehensible, in_deck, known_ids, lemma_rows, sentences
+from .atlas import align, assign_targets, comprehensible, in_deck, known_ids, lemma_rows, sentences, sentences_by_lemma
 from .routes import clean_punctuation, save_card
 from .tatoeba_import import MAX_CHARS, SEP, camelira
 
@@ -135,7 +135,9 @@ def queue():
         options = sorted(by_target.get(l.lemma_id) or by_lemma.get(l.lemma_id, ()))  # its own cards, else any it's in
         if options:
             fresh = [s for s in options if s not in used] or options
-            sid = random.choice(fresh)
+            # Keep the current card on a tab switch if it is still eligible for that word.
+            resume = request.args.get('resume', type=int) if request.args.get('target', type=int) == l.lemma_id else None
+            sid = resume if resume in options else random.choice(fresh)
             used.add(sid)
             due.append((l.lemma_id, sid))
     if practice:
@@ -174,6 +176,14 @@ def queue():
     new_cards = [deck_card(lid, src) if kind == 'deck' else card(src[1], src[2], align(src[1], src[3]), lid, lemmas, tatoeba_id=src[0], cards=len(by_target.get(lid, ())))
                  for lid, (kind, src) in new]
 
+    due_cards = [deck_card(lid, sid) for lid, sid in due]
+    if due_cards or new_cards:
+        index, existing = sentences_by_lemma(), in_deck()
+        for item in due_cards + new_cards:
+            target = item['target']
+            item['available'] = sum(1 for s in index.get(target, ())
+                                    if s[1] not in existing and not (s[4] - known - {target}))
+
     # Heatmap: cards reviewed per local day (context words aren't separate reviews)
     history = {}
     for (at,) in db.session.query(Review.at).filter(Review.role != 'context', Review.at >= today - timedelta(days=400)):
@@ -184,7 +194,7 @@ def queue():
     studied = Lemma.query.filter(Lemma.lemma_id.in_(db.select(LemmaState.lemma_id).where(LemmaState.p_learned.isnot(None)))).all()
     days_since = lambda l: (now - l.last_review).total_seconds() / 86400
     return jsonify({
-        'due': [deck_card(lid, sid) for lid, sid in due],
+        'due': due_cards,
         'new': new_cards,
         'newPerDay': new_per_day(),
         'autoNew': setting('auto_new', False),
@@ -193,7 +203,7 @@ def queue():
         'states': [[l.p_learned, l.stability, -days_since(l), status_of(l)] for l in studied],  # forecast input
         'learning': [{'lemma_id': l.lemma_id, 'plaintext': l.plaintext, 'translation': l.translation, 'L': l.p_learned,
                       'due': (l.due - now).total_seconds() / 86400, 'reps': l.reps or 0, 'lapses': l.lapses or 0}
-                     for l in sorted(studied, key=lambda l: l.due) if not l.known],
+                     for l in sorted(studied, key=lambda l: l.lemma_id) if not l.known],
     })
 
 

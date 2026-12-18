@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { Search, Plus, Check, Copy, Pencil, X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize2, Loader, ChevronDown, BookPlus, WandSparkles, ListOrdered } from 'lucide-react';
+import { ArrowLeft, BookDashed, ChevronsLeft, ChevronsRight, Search, Plus, Check, Copy, Pencil, X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize2, Loader, ChevronDown, BookPlus, WandSparkles, ListOrdered } from 'lucide-react';
 import { formatGloss, Popup, WordCard } from './Gloss';
-import { PageHeader, Guide, useGuide } from './ui';
+import { PageHeader, Guide, useGuide, usePhone, copyText } from './ui';
+import { reviewQueue, reviewUrl, upcomingCards } from './reviewQueue';
+import DeckCards, { KnownSwitch } from './DeckCards';
+import WordSheet from './WordSheet';
 import { THEME_EVENT } from './theme';
 
 const API_BASE = process.env.REACT_APP_API_URL || '';
@@ -29,7 +32,21 @@ const Marked = ({ words, dictionary, onWord }) => words.map(([w, target, id, unk
 });
 
 // ---- Heatmap: every lemma by rank, on a canvas with its own pan/zoom camera ----
-const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
+const Heatmap = ({ states, texts, focus: selected, centerOn, onPick, onJump }) => {
+  const [preview, setPreview] = useState(null);
+  const focus = preview?.id ?? selected;
+  useEffect(() => { setPreview(null); }, [centerOn, selected]);
+  const previewId = preview?.id;
+  useEffect(() => {
+    if (!previewId) return;
+    let active = true;
+    fetch(`${API_BASE}/api/lemmas/search?q=${previewId}`).then(r => r.json())
+      .then(rows => rows.find(w => w.lemma_id === previewId))
+      .catch(() => null).then(word => {
+        if (active) setPreview(prev => prev?.id === previewId ? { ...prev, word, loaded: true } : prev);
+      });
+    return () => { active = false; };
+  }, [previewId]);
   const wrap = useRef(null), canvas = useRef(null);
   const probe = useRef(null);  // a hidden span carrying the map colours, so they fade with the card when the theme switches
   const cam = useRef({ s: 0, x: 0, y: 0 }), size = useRef({ w: 0, h: 0 });
@@ -58,16 +75,16 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
     const { s, x, y } = cam.current, rad = Math.max(0.7, s * 0.42);
     const c0 = Math.max(0, Math.floor(-x / s)), c1 = Math.min(COLS - 1, Math.floor((w - x) / s));
     const r0 = Math.max(0, Math.floor(-y / s)), r1 = Math.min(rows - 1, Math.floor((h - y) / s));
-    const known = new Path2D(), unknown = new Path2D();
+    const paths = { k: new Path2D(), u: new Path2D(), r: new Path2D(), l: new Path2D() };
     for (let r = r0; r <= r1; r++) {
       for (let c = c0; c <= c1; c++) {
         const i = r * COLS + c; if (i >= n) break;
-        const cx = x + (c + 0.5) * s, cy = y + (r + 0.5) * s, path = states[i] === 'k' ? known : unknown;
+        const cx = x + (c + 0.5) * s, cy = y + (r + 0.5) * s, path = paths[states[i]];
         path.moveTo(cx + rad, cy); path.arc(cx, cy, rad, 0, 2 * Math.PI);
       }
     }
-    ctx.fillStyle = unknownColor; ctx.fill(unknown);
-    ctx.fillStyle = knownColor; ctx.fill(known);
+    const colors = { u: unknownColor, k: knownColor, r: colours.getPropertyValue('--map-ready'), l: colours.getPropertyValue('--map-learning') };
+    for (const key of Object.keys(paths)) { ctx.fillStyle = colors[key]; ctx.fill(paths[key]); }
     if (focus) {
       const i = focus - 1, cx = x + (i % COLS + 0.5) * s, cy = y + (Math.floor(i / COLS) + 0.5) * s, r = Math.max(s / 2 + 3, 8);
       const ring = () => { ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.stroke(); };
@@ -106,9 +123,11 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
     return () => ro.disconnect();
   }, [clamp, redraw]);
 
+  const lastCenter = useRef(null);
   // Search and suggestions centre the word (zooming in); arrow keys just keep it in view
   useEffect(() => {
-    if (!centerOn) return;
+    if (!centerOn || lastCenter.current === centerOn) return;
+    lastCenter.current = centerOn;
     const c = cam.current, i = centerOn.id - 1, { w, h } = size.current;
     const col = i % COLS, row = Math.floor(i / COLS);
     if (centerOn.follow) {
@@ -145,6 +164,7 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
   // Pointer events: one finger/mouse pans, two fingers pinch-zoom, a tap without movement picks a word
   const startPan = (p) => { gesture.current = { type: 'pan', p0: p, cam0: { ...cam.current }, moved: false }; };
   const onPointerDown = (e) => {
+    setPreview(null);
     try { canvas.current.setPointerCapture(e.pointerId); } catch { /* not a live pointer; the gesture still works without capture */ }
     pointers.current.set(e.pointerId, at(e));
     setTip(null);
@@ -176,8 +196,8 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
   const onPointerUp = (e) => {
     const g = gesture.current;
     pointers.current.delete(e.pointerId);
-    if (g?.type === 'pan' && !g.moved && pointers.current.size === 0) { const id = hit(at(e)); if (id) onPick(id); }
-    if (pointers.current.size === 1) startPan([...pointers.current.values()][0]); // lifting one pinch finger keeps panning
+    if (e.type === 'pointerup' && g?.type === 'pan' && !g.moved && pointers.current.size === 0) { const id = hit(at(e)); setPreview(id ? { id, top: at(e).y > size.current.h * 0.65 } : null); }
+    if (pointers.current.size === 1) { startPan([...pointers.current.values()][0]); gesture.current.moved = true; } // lifting one pinch finger keeps panning
     if (!pointers.current.size) gesture.current = null;
   };
 
@@ -189,6 +209,7 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
   const center = () => ({ x: size.current.w / 2, y: size.current.h / 2 });
 
   return (
+    <>
     <div ref={wrap} className="relative h-[55vh] lg:h-[440px] xl:h-[500px] rounded-lg overflow-hidden bg-surface border border-line">
       <span ref={probe} aria-hidden="true" className="absolute w-0 h-0 overflow-hidden pointer-events-none"
             style={{ color: 'var(--map-known)', backgroundColor: 'var(--map-unknown)', borderTop: '0 solid var(--map-outline)', outline: '0 solid var(--map-focus)' }} />
@@ -199,7 +220,15 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         onPointerLeave={() => setTip(null)}
       />
-      {tip && (
+      {preview && <div className={`map-preview absolute left-2 right-2 mx-auto max-w-sm bg-paper shadow-lg border border-line rounded-xl flex items-center p-1 ${preview.top ? 'top-2 mr-14' : 'bottom-2'}`}>
+        <button className="flex items-center min-w-0 flex-1 text-left gap-3 py-2 px-3" onClick={() => { setPreview(null); onPick(preview.id); }}>
+          <span dir="rtl" lang="ar" className="font-arabic text-2xl max-w-[42%] truncate">{preview.word?.plaintext || texts?.[preview.id - 1]}</span>
+          <span className="flex-1 min-w-0"><span className="block truncate">{preview.loaded ? formatGloss(preview.word?.translation) || '—' : '…'}</span>
+          <small className="text-muted">#{preview.id}</small></span><ChevronRight size={19}/>
+        </button>
+        <button className="icon-btn" aria-label="Dismiss preview" onClick={() => setPreview(null)}><X size={18}/></button>
+      </div>}
+      {tip && !preview && (
         <div className="absolute pointer-events-none pop px-3 py-2 text-xs"
              style={{ left: Math.min(tip.x + 14, size.current.w - 140), top: Math.min(tip.y + 14, size.current.h - 60) }}>
           {texts && <div className="font-arabic text-lg text-ink" dir="rtl">{texts[tip.id - 1]}</div>}
@@ -212,6 +241,14 @@ const Heatmap = ({ states, texts, focus, centerOn, onPick }) => {
         {zoomButton('Fit', Maximize2, () => { cam.current = { s: 0, x: 0, y: 0 }; clamp(); redraw(); })}
       </div>
     </div>
+    <div className="flex gap-2 justify-between items-center mt-2">
+      {zoomButton('Previous unknown word', ChevronsLeft, () => { setPreview(null); onJump(-1, focus); })}
+      <div className="map-key">
+        {['Unknown','Ready','Learning','Known'].map(name => <span key={name}><i style={{background: 'var(--map-' + name.toLowerCase() + ')'}}/>{name === 'Ready' ? 'In deck' : name}</span>)}
+      </div>
+      {zoomButton('Next unknown word', ChevronsRight, () => { setPreview(null); onJump(1, focus); })}
+    </div>
+    </>
   );
 };
 
@@ -247,7 +284,7 @@ const TotalsToast = ({ toast, onDone }) => {
 // ---- One Tatoeba sentence: click to select it for the Create flashcard button ----
 const SentenceRow = ({ s, selected, onSelect, dictionary, onWord }) => {
   const [copied, setCopied] = useState(false);
-  const copy = async (e) => { e.stopPropagation(); await navigator.clipboard.writeText(s.ar); setCopied(true); setTimeout(() => setCopied(false), 1500); };
+  const copy = async (e) => { e.stopPropagation(); if (!await copyText(s.ar)) return; setCopied(true); setTimeout(() => setCopied(false), 1500); };
   return (
     <div
       role="button" tabIndex={0} data-sentence aria-pressed={selected} onClick={onSelect}
@@ -276,8 +313,8 @@ const SearchBox = ({ onPick }) => {
     if (!q.trim()) { setHits([]); return; }
     let stale = false;
     const t = setTimeout(async () => {
-      const data = await fetch(`${API_BASE}/api/lemmas/search?q=${encodeURIComponent(q)}`).then(r => r.json());
-      if (!stale) { setHits(data.slice(0, 8)); setOpen(true); }
+      const data = await fetch(`${API_BASE}/api/lemmas/search?q=${encodeURIComponent(q)}`).then(r => r.json()).catch(() => []);
+      if (!stale) { setHits(data.slice(0, 8)); setOpen(document.activeElement === input.current); }
     }, 200);
     return () => { stale = true; clearTimeout(t); };
   }, [q]);
@@ -286,14 +323,14 @@ const SearchBox = ({ onPick }) => {
     <div className="relative">
       <Search className="w-5 h-5 text-muted absolute left-4 top-1/2 -translate-y-1/2" />
       <input
-        ref={input} value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        ref={input} value={q} onChange={(e) => { setHits([]); setQ(e.target.value); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) pick(hits[0].lemma_id); if (e.key === 'Escape') setOpen(false); }}
-        placeholder="ID, عربي, Buckwalter, English"
+        type="search" placeholder="Search Arabic, English or rank"
         aria-label="Search vocabulary by ID, Arabic, Buckwalter or English"
         className="field min-h-[44px] pl-11 text-[15px] bg-surface border-transparent focus:bg-paper"
       />
       {open && hits.length > 0 && (
-        <div className="absolute z-30 mt-2 w-full pop overflow-hidden anim-rise">
+        <div className="absolute z-30 mt-2 w-full pop max-h-[45dvh] overflow-y-auto overscroll-contain anim-rise">
           {hits.map(h => (
             <button key={h.lemma_id} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(h.lemma_id)}
                     className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-raised transition-colors">
@@ -310,7 +347,22 @@ const SearchBox = ({ onPick }) => {
 };
 
 // focusWordId: open on that word (e.g. from the Flashcards page), or 'auto': at the auto-create flashcards tool
-const AtlasView = ({ onCalibrate, focusWordId }) => {
+const AtlasView = ({ onCalibrate, focusWordId, onReview, session }) => {
+  const phone = usePhone();
+  const leftPane = useRef(null);
+  const [trail, setTrail] = useState([]);
+  const [tab, setTab] = useState('Next up');
+  const [review, setReview] = useState(null);
+  const [browse, setBrowse] = useState(null);
+  const [error, setError] = useState('');
+  const listRef = useRef(null);
+  const loadReview = useCallback(async () => {
+    if (!phone) return;
+    const data = await fetch(reviewUrl(session)).then(r => r.json());
+    const queue = reviewQueue(data, session?.current);
+    const cards = upcomingCards(queue);
+    setReview({ cards, learning: data.learning });
+  }, [phone, session]);
   const guide = useGuide('atlas');
   const [summary, setSummary] = useState(null); // {states, ready, words}
   const [texts, setTexts] = useState(null);
@@ -348,34 +400,48 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
   }, []);
 
   useEffect(() => {
-    loadSummary();
+    loadSummary().catch(() => setError('Couldn’t load the next words.'));
     fetch(`${API_BASE}/api/atlas/lemmas`).then(r => r.text()).then(t => setTexts(t.split('|'))); // tooltips, loaded after first paint
   }, [loadSummary]);
-  useEffect(() => { loadDetail(detailId); }, [detailId, loadDetail]);
+  useEffect(() => { loadReview().catch(() => setError('Couldn’t load reviews.')); }, [loadReview]);
+  useEffect(() => { if (!phone) loadDetail(detailId); }, [phone, detailId, loadDetail]);
 
-  const refresh = () => Promise.all([loadSummary(), loadDetail(detailId)]);
-  const focusWord = (id, center = true) => { setFocus(id); setDetailId(id); if (center) setCenterOn({ id, at: Date.now() }); };
+  const refresh = () => {
+    setError('');
+    return Promise.all([loadSummary(), phone ? loadReview() : loadDetail(detailId)])
+      .catch(() => setError('Couldn’t refresh your words.'));
+  };
+  const focusWord = (id, center = true, related = false) => { if (!related) setTrail([]); setFocus(id); setDetailId(id); if (center) setCenterOn({ id, at: Date.now() }); };
   const jumpToAuto = () => { autoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setFlash(f => f + 1); };
   // items: [{id: Tatoeba sentence, target: the word it's the flashcard for}]
   const addSentences = async (items, showTotals = false) => {
     setBusy(true);
     try {
       const res = await post('/api/atlas/add', { items }).then(r => r.json());
+      if (!res.success) throw new Error();
       if (showTotals && res.after) setToast({ ...res, id: Date.now() });
       setChoice({});
       await refresh();
-    } finally { setBusy(false); }
+    } catch { setError('Couldn’t add the cards.'); } finally { setBusy(false); }
   };
   // Removing a word re-plans the batch: later words may have relied on it for their sentences
   const removeWord = async (id) => {
     const next = [...skip, id];
     setSkip(next);
-    setFrontier(await fetch(frontierUrl(next)).then(r => r.json()));
+    setBusy(true);
+    try {
+      const plan = await fetch(frontierUrl(next)).then(r => r.json());
+      setFrontier(plan);
+      setCount(n => Math.max(1, Math.min(n, plan.words.length)));
+    } catch { setSkip(skip); setError('Couldn’t update your selection.'); }
+    finally { setBusy(false); }
   };
   const openedFor = useRef(null);
   useEffect(() => {  // arriving with a word to show (from Flashcards): focus it and bring the map into view
     if (focusWordId && summary && openedFor.current !== focusWordId) {
       openedFor.current = focusWordId;
+      if (phone && focusWordId === 'auto') { setEditing(true); return; }
+      if (phone) { setBrowse({ id: focusWordId }); return; }
       if (focusWordId === 'auto') return void setTimeout(jumpToAuto, 50);  // once it has rendered
       focusWord(focusWordId);
       mapRef.current?.scrollIntoView({ block: 'start' });
@@ -384,7 +450,7 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
   const closeToast = useCallback(() => setToast(null), []);
   const setKnown = async (id, known) => { await post(`/api/set-known/${id}`, { known }); await refresh(); };
   const chosen = (w) => w.sentences[Math.min(choice[w.lemma_id] || 0, w.sentences.length - 1)];
-  const words = frontier.words, batch = words.slice(0, count);
+  const words = summary?.upcoming || [], batch = frontier.words.slice(0, count);
   const loading = focus && detail?.lemma_id !== focus;
   const selectedSentence = detail?.sentences.find(s => s.id === selected);
   const canCreate = selectedSentence && !selectedSentence.in_deck && !busy;
@@ -393,7 +459,7 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
   // the word's details load when the key is released. 1-3 pick a sentence; Enter creates the selected flashcard.
   const keys = useRef(null), keyUp = useRef(null), pending = useRef(null);  // pending: where the held key has got to
   keys.current = (e) => {
-    if (!summary || editing || isTyping(e.target)) return;
+    if (phone || !summary || editing || isTyping(e.target)) return;
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: COLS, ArrowUp: -COLS }[e.key];
     if (step) {
       e.preventDefault();
@@ -406,7 +472,7 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
       pending.current = id;
       setFocus(id); setCenterOn({ id, follow: true, at: Date.now() });
     } else if (['1', '2', '3'].includes(e.key) && detail && !loading) {
-      const s = detail.sentences[+e.key - 1];
+      const s = detail.sentences.filter(item => !item.in_deck)[+e.key - 1];
       if (s) setSelected(s.id);
     } else if (e.key === 'Enter' && canCreate && (!e.target.closest?.('button, a, [role="button"]') || e.target.dataset?.sentence !== undefined)) {
       e.preventDefault();
@@ -421,23 +487,115 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKeyUp); };
   }, []);
 
-  const maxN = Math.min(words.length, MAX_ADD);
+  const due = review?.cards || [];
+  const learn = [...(review?.learning || [])].sort((a,b) => a.lemma_id - b.lemma_id);
+  const queuedWords = due.map(card => {
+    const target = card.words.find(w => w[1] === card.target);
+    return { lemma_id: card.target, plaintext: target?.[2] || texts?.[card.target - 1],
+      translation: target?.[3], count: card.available };
+  });
+  const open = (id, source) => {
+    setBrowse({ id, ids: source?.map(w => w.lemma_id) });
+    setFocus(id);
+    if (tab !== 'Map') setCenterOn({ id });
+  };
+  const index = browse?.ids?.indexOf(browse.id);
+  const unknown = (id, dir) => {
+    const states = summary?.states || '';
+    const i = dir > 0 ? states.indexOf('u', id || 0) : id === 1 ? -1 : states.lastIndexOf('u', (id || states.length + 1) - 2);
+    return i < 0 ? null : i + 1;
+  };
+  const jump = (dir, from = focus) => {
+    const id = unknown(from, dir) || unknown(null, dir);
+    if (!id) return;
+    if (phone) { open(id); setCenterOn({ id }); }
+    else { setTrail([]); focusWord(id); }
+  };
+  const move = (id, related, selectedId) => {
+    setBrowse(related ? { id, returnTo: { ...browse, selectedId } } : { ...browse, id, selectedId: null });
+    setFocus(id);
+    setCenterOn({ id });
+  };
+  const availability = w => w.count
+    ? <span className="inline-flex items-center gap-1 text-signal tabular-nums text-sm" title={w.count + ' i+1 sentences'}><BookPlus size={17}/>{w.count}</span>
+    : <BookDashed size={18} className="text-muted" aria-label="No i+1 sentences" />;
+  const row = (w, source, note) => (
+    <button key={w.lemma_id} className="atlas-row w-full text-left flex items-center gap-3 border-b border-line" onClick={() => open(w.lemma_id, source)}>
+      <span lang="ar" dir="rtl" className="font-arabic text-[26px] w-[26%] text-right leading-relaxed break-words">{w.plaintext}</span>
+      <span className="flex-1 min-w-0">
+        <span className="block truncate text-[15px] font-medium">{formatGloss(w.translation) || 'No translation'}</span>
+        <span className="block text-[13px] text-muted tabular-nums">#{w.lemma_id}</span>
+      </span>
+      {note || availability(w)}
+      <ChevronRight size={18} className="text-muted" />
+    </button>
+  );
+  const maxN = Math.min(frontier.words.length, MAX_ADD);
   const glosses = detail ? [...new Set((detail.translation || '').split('#').map(formatGloss).filter(Boolean))] : [];
   const detailKnown = detail && summary?.states[detail.lemma_id - 1] === 'k';
 
   return (
-    <div className="lg:h-dvh lg:flex lg:flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full">
+    <div className="atlas-view lg:h-dvh lg:flex lg:flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1560px] mx-auto w-full">
       <PageHeader title="Atlas" tagline="Your map of Arabic." onGuide={guide.show} />
       <Guide id="atlas" {...guide} />
 
+      {error && <button className="btn-line text-danger" onClick={refresh}>{error} Retry</button>}
+      {phone ? <>
+        <SearchBox onPick={open} />
+        <div className="nav-track shrink-0">
+          {['Next up', 'Learning', 'Map'].map(label => (
+            <button key={label} className="nav-tab flex-1 justify-center" aria-current={tab === label ? 'page' : undefined}
+              onClick={() => { setTab(label); listRef.current.scrollTop = 0; }}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {tab !== 'Map' && <button onClick={() => onReview(!!review && !due.length)} className="relative isolate overflow-hidden rounded-lg flex items-center text-left w-full px-4 py-3 gap-3 bg-slab text-on-slab">
+            <span className="callig inset-0 -z-10 [--callig-blend:screen] [--callig-filter:brightness(.52)_contrast(25)_invert(1)] [--callig-opacity:.14]" aria-hidden="true" />
+            <span className="flex-1">
+              <b className="block text-base font-semibold">{!review ? 'Checking reviews…' : due.length ? due.length + (due.length === 1 ? ' card to review' : ' cards to review') : 'No cards due'}</b>
+              <span className="text-sm text-on-slab/80">{due.length ? session?.current?.cur ? 'Continue review' : 'Start review' : 'View schedule'}</span>
+            </span>
+            {due.length > 0 && <span className="font-arabic text-[26px] text-slab-signal" dir="rtl">{due[0].words.find(w => w[1] === due[0].target)?.[2]}</span>}
+            <ChevronRight size={20} />
+          </button>}
+          {tab === 'Next up' && <>
+            <h2 className="pt-4 pb-1 text-sm font-semibold">Next words by frequency</h2>
+            {!summary && <Loader className="animate-spin mx-auto my-10" aria-label="Loading words" />}
+            {summary && !words.length && <p className="py-4 text-muted">No new sentences ready. Try another level in Calibrate.</p>}
+            {words.map(w => row(w, words))}
+          </>}
+          {tab === 'Learning' && <>
+            {!!due.length && <h2 className="pt-4 text-sm font-semibold">In today’s queue</h2>}
+            {queuedWords.map(w => row(w, queuedWords))}
+            <h2 className="pt-4 text-sm font-semibold">Words in progress · {learn.length}</h2>
+            {review && !learn.length && <p className="my-3 text-muted text-sm">Words appear here after your first review.</p>}
+            {learn.map(w => row(w, learn, w.due <= 0 ? 'Due now' : 'Due in ' + (w.due < 1 ? Math.ceil(w.due * 24) + 'h' : Math.ceil(w.due) + 'd')))}
+          </>}
+          {tab === 'Map' && !summary && <Loader className="animate-spin mx-auto my-10" aria-label="Loading map" />}
+          {tab === 'Map' && summary && <>
+            <div className="flex justify-between text-sm text-muted mb-2"><span>{[...summary.states].filter(s => s === 'k').length.toLocaleString()} known</span><span>{summary.ready.toLocaleString()} sentences ready</span></div>
+            <Heatmap onJump={jump} states={summary.states} texts={texts} focus={focus} centerOn={centerOn} onPick={open} />
+          </>}
+        </div>
+        {tab === 'Next up' && <button className="btn-primary shrink-0 min-h-12" disabled={!maxN || busy} onClick={() => setEditing(true)}>
+          <WandSparkles size={18} />Auto-create cards
+        </button>}
+        {browse && <WordSheet id={browse.id} initialSelection={browse.selectedId} onClose={() => setBrowse(null)} onChange={refresh}
+          onBack={browse.returnTo && (() => { setBrowse(browse.returnTo); setFocus(browse.returnTo.id); setCenterOn({ id: browse.returnTo.id }); })}
+          previous={browse.ids ? browse.ids[index - 1] : unknown(browse.id, -1)}
+          next={browse.ids ? browse.ids[index + 1] : unknown(browse.id, 1)}
+          onMove={move} />}
+      </> : <>
       {/* the workspace: the map and its lists scroll at the left, the open word (or your progress) holds the right */}
       <div ref={mapRef} className="lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px] scroll-mt-24">
-        <div className="lg:min-h-0 lg:overflow-y-auto custom-scrollbar lg:pr-2 space-y-8">
+        <div ref={leftPane} className="lg:min-h-0 lg:overflow-y-auto custom-scrollbar lg:pr-2 space-y-8">
         <div className="space-y-3">
-        <SearchBox onPick={(id) => { focusWord(id); heatRef.current?.focus({ preventScroll: true }); }} />
+        <SearchBox onPick={(id) => { leftPane.current.scrollTop = 0; focusWord(id); heatRef.current?.focus({ preventScroll: true }); }} />
         <div ref={heatRef} tabIndex={-1} className="relative outline-none">
           {summary
-            ? <Heatmap states={summary.states} texts={texts} focus={focus} centerOn={centerOn} onPick={(id) => focusWord(id, false)} />
+            ? <Heatmap onJump={jump} states={summary.states} texts={texts} focus={focus} centerOn={centerOn} onPick={(id) => focusWord(id, false)} />
             : <div className="h-[55vh] lg:h-[440px] xl:h-[500px] rounded-lg bg-surface border border-line grid place-items-center text-muted"><Loader className="w-6 h-6 animate-spin" aria-label="Loading" /></div>}
           {/* Phones: the details sit below the map, so name the tapped word and offer a jump to them */}
           {detail && !loading && (
@@ -481,21 +639,20 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
           {/* Next most common words: click a card to show it on the map and pick its sentence */}
           <div>
           <div className="flex items-baseline justify-between gap-4 mb-4"><h3 className="text-[22px] font-semibold tracking-tight">Next most common words</h3><p className="eyebrow flex items-center gap-2"><ListOrdered className="w-4 h-4" />By rank</p></div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 border-t border-l border-line">
+          <div className="grid grid-cols-1 sm:grid-cols-2 min-[1580px]:grid-cols-3 border-t border-l border-line">
             {words.slice(0, 12).map(w => (
               <div key={w.lemma_id} role="button" tabIndex={0}
-                   onClick={() => { focusWord(w.lemma_id); mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+                   onClick={() => { focusWord(w.lemma_id); leftPane.current.scrollTop = 0; mapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.currentTarget.click(); } }}
                    className={`border-r border-b border-line p-5 flex items-center gap-3 cursor-pointer transition-colors ${w.lemma_id === focus ? 'bg-surface shadow-[inset_0_-2px_0_rgb(var(--signal))]' : 'hover:bg-surface'}`}>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <span className="tabular-nums text-[14px] text-muted leading-none pt-1">#{w.lemma_id}</span>
                     <span className="font-arabic text-[28px] text-ink leading-relaxed" dir="rtl">{w.plaintext}</span>
                   </div>
                   <div className="text-[16px] text-body break-words">{formatGloss(w.translation)}</div>
-                  <div className="text-[12px] font-medium text-muted mt-2"><b className="font-semibold text-ink">{w.count}</b> i+1 {w.count === 1 ? 'card' : 'cards'} found</div>
                 </div>
-                <button onClick={(e) => { e.stopPropagation(); addSentences([{ id: chosen(w).id, target: w.lemma_id }]); }} aria-label="Add 1st flashcard" title="Add 1st flashcard" className="icon-btn"><BookPlus className="w-5 h-5" /></button>
+                <button disabled={!w.first || busy} onClick={e => { e.stopPropagation(); addSentences([{ id: w.first, target: w.lemma_id }]); }} aria-label={w.first ? 'Add first flashcard' : 'No i+1 sentences'} className="icon-btn">{availability(w)}</button>
                 <button onClick={(e) => { e.stopPropagation(); setKnown(w.lemma_id, true); }} aria-label="Mark known" title="Mark known" className="icon-btn"><Check className="w-5 h-5" /></button>
               </div>
             ))}
@@ -516,23 +673,20 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
             </div>
           ) : (
             <>
-              <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-6 pb-2">
+              <div key={detail.lemma_id} className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-6 pb-2">
                 <div className="flex items-start justify-between gap-3">
+                  {!!trail.length && <button aria-label="Back to previous word" className="icon-btn" onClick={() => { const last = trail[trail.length - 1]; setSelected(last.selected); focusWord(last.id, true, true); setTrail(trail.slice(0, -1)); }}><ArrowLeft size={20}/></button>}
                   <span className="text-xs tabular-nums text-muted mt-3">#{detail.lemma_id.toLocaleString()}</span>
-                  <div className="font-arabic text-[40px] leading-[1.6] text-ink text-right" dir="rtl">{detail.plaintext}</div>
+                  <div className={`font-arabic text-[40px] leading-[1.6] text-right ${detailKnown ? 'text-ink' : 'text-miss'}`} dir="rtl">{detail.plaintext}</div>
                   <button onClick={() => { setFocus(null); setDetailId(null); }} aria-label="Close" className="icon-btn -mr-2"><X className="w-4 h-4" /></button>
                 </div>
-                <div className="grid grid-cols-2 gap-2 my-4">
-                  <button onClick={() => setKnown(detail.lemma_id, true)}
-                          className={`min-h-[44px] rounded-md text-sm font-medium border transition-colors ${detailKnown ? 'bg-slab border-slab text-on-slab' : 'border-line text-muted hover:text-ink hover:border-ink'}`}>Known</button>
-                  <button onClick={() => setKnown(detail.lemma_id, false)}
-                          className={`min-h-[44px] rounded-md text-sm font-medium border transition-colors ${!detailKnown ? 'bg-miss/10 border-miss text-miss' : 'border-line text-muted hover:text-ink hover:border-ink'}`}>Unknown</button>
-                </div>
+                <KnownSwitch known={detailKnown} onChange={value => setKnown(detail.lemma_id, value)} />
+                <DeckCards cards={detail.cards} onChange={refresh} />
                 <ul className="space-y-2 mb-5 text-ink text-[16px] list-[square] pl-5 marker:text-muted">
                   {glosses.map(g => <li key={g}>{g}</li>)}
                 </ul>
-                {detail.sentences.map(s => (
-                  <SentenceRow key={s.id} s={s} selected={s.id === selected} onSelect={() => setSelected(s.id)} dictionary={detail.dictionary} onWord={focusWord} />
+                {detail.sentences.filter(s => !s.in_deck).map(s => (
+                  <SentenceRow key={s.id} s={s} selected={s.id === selected} onSelect={() => setSelected(s.id)} dictionary={detail.dictionary} onWord={id => { setTrail([...trail, { id: detail.lemma_id, selected: s.id }]); focusWord(id, true, true); }} />
                 ))}
                 {detail.sentences.length === 0 && <p className="py-6 text-muted">Once you know more of the common words, sentences for this word will appear here.</p>}
                 {detail.sentences.length > 0 && <p className="py-2 eyebrow">Tatoeba · CC BY 2.0 FR</p>}
@@ -551,9 +705,10 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
         </aside>
       </div>
 
+      </>}
       {/* Edit: the sentence chosen for each word, swappable; hover a word for its dictionary entry */}
       {editing && (
-        <div className="fixed inset-0 z-50 bg-overlay/50 flex items-end sm:items-center justify-center p-0 sm:p-4 anim-fade"
+        <div role="dialog" aria-label="Auto-create cards" aria-modal="true" className="fixed inset-0 z-50 bg-overlay/50 flex items-end sm:items-center justify-center p-0 sm:p-4 anim-fade"
              onClick={(e) => e.target === e.currentTarget && setEditing(false)}
              onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}>
           <div className="bg-paper border border-line rounded-t-lg sm:rounded-lg shadow-pop w-full max-w-3xl max-h-[85vh] flex flex-col anim-rise">
@@ -567,7 +722,7 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
                 const swap = (d) => setChoice(c => ({ ...c, [w.lemma_id]: (k + d + w.sentences.length) % w.sentences.length }));
                 return (
                   <div key={w.lemma_id} className="grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_auto_1fr_auto] items-center gap-x-3 gap-y-1 p-3 rounded-md border border-line">
-                    <button onClick={() => removeWord(w.lemma_id)} aria-label="Remove from auto-create" title="Remove from auto-create" className="icon-btn hover:!text-danger"><X className="w-4 h-4" /></button>
+                    <button disabled={busy} onClick={() => removeWord(w.lemma_id)} aria-label="Remove from auto-create" title="Remove from auto-create" className="icon-btn hover:!text-danger"><X className="w-4 h-4" /></button>
                     <span className="font-arabic text-[22px] text-miss sm:w-20 sm:text-center" dir="rtl">{w.plaintext}</span>
                     {/* phones: the sentence takes its own full-width row under the word and controls */}
                     <div className="min-w-0 col-span-3 order-last sm:col-span-1 sm:order-none">
@@ -583,11 +738,16 @@ const AtlasView = ({ onCalibrate, focusWordId }) => {
                 );
               })}
             </div>
-            <div className="p-4 border-t border-line flex items-center gap-4">
-              <input type="range" min={1} max={Math.max(1, maxN)} value={count} onChange={(e) => setCount(+e.target.value)}
-                     aria-label="Number of words" className="flex-1" />
+            <div className="p-4 max-md:px-2 max-md:pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-line flex items-center justify-between gap-2">
+              {phone ? <div className="flex items-center gap-1">
+                <button className="icon-btn text-2xl" aria-label="One fewer card" disabled={count <= 1} onClick={() => setCount(count - 1)}>−</button>
+                <input className="field w-14 px-1 text-center" type="number" inputMode="numeric" min={1} max={maxN} value={count}
+                  onFocus={e => e.target.select()} onChange={e => setCount(Math.max(1, Math.min(maxN, +e.target.value || 1)))} aria-label="Number of words" />
+                <button className="icon-btn text-2xl" aria-label="One more card" disabled={count >= maxN} onClick={() => setCount(count + 1)}>+</button>
+              </div> : <input type="range" min={1} max={Math.max(1, maxN)} value={count} onChange={(e) => setCount(+e.target.value)}
+                     aria-label="Number of words" className="flex-1 min-w-0" />}
               <button onClick={() => { addSentences(batch.map(w => ({ id: chosen(w).id, target: w.lemma_id })), true); setEditing(false); }} disabled={busy || !batch.length}
-                      className="btn-primary px-5">
+                      className="btn-primary px-3">
                 {busy ? <Loader className="w-4 h-4 animate-spin" /> : <BookPlus className="w-4 h-4" />} Add {batch.length}
               </button>
             </div>

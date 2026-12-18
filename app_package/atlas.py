@@ -109,17 +109,28 @@ def frontier(n, known, deck, skip=frozenset()):
 
 @atlas.route('/api/atlas')
 def summary():
-    """Every lemma's status as one character by rank ('k' known, 'u' unknown: anything not known),
-    plus how many i+1 sentences could be added and for how many words."""
+    """Map states by rank. Browse actual i+1 availability independently of the planned batch."""
     rows = lemma_rows()
+    covered = {i for i, in db.session.query(Sentence.target_lemma_id).filter(Sentence.target_lemma_id.isnot(None))}
+    ready_cards = {i for i, in (db.session.query(Sentence.target_lemma_id)
+                                .join(WordInstance, WordInstance.sentence_id == Sentence.sentence_id)
+                                .join(AnyWord, AnyWord.word_id == WordInstance.word_id)
+                                .filter(Sentence.complete, AnyWord.lemma_id.isnot(None)).distinct())}
     states = ['u'] * rows[-1][0]
-    for i, _, k, _ in rows:
-        if k:
-            states[i - 1] = 'k'
+    for i, _, known, studied in rows:
+        states[i - 1] = 'k' if known else 'l' if studied else 'r' if i in ready_cards else 'u'
     deck = in_deck()
     by_lemma = comprehensible(known_ids(rows))
     ready = [l for l, ss in by_lemma.items() if any(s[1] not in deck for s in ss)]
-    return jsonify({'states': ''.join(states), 'ready': sum(1 for ss in by_lemma.values() for s in ss if s[1] not in deck), 'words': len(ready)})
+    excluded = known_ids(rows) | covered
+    ranks = [i for i, *_ in rows if i not in excluded][:100]
+    lemmas = {l.lemma_id: l for l in Lemma.query.filter(Lemma.lemma_id.in_(ranks))}
+    upcoming = []
+    for i in ranks:
+        options = [s for s in by_lemma.get(i, ()) if s[1] not in deck]
+        upcoming.append({**lemma_json(lemmas[i]), 'count': len(options),
+                         'first': options[-1][0] if options else None})
+    return jsonify({'upcoming': upcoming, 'states': ''.join(states), 'ready': sum(1 for ss in by_lemma.values() for s in ss if s[1] not in deck), 'words': len(ready)})
 
 @atlas.route('/api/atlas/lemmas')
 def all_lemmas():
@@ -158,7 +169,9 @@ def word(lemma_id):
     near.sort(key=lambda n: n[:2])
     sents = [sentence_json(s, lemma_id, deck, known) for s in hits[:20]]
     sents += [{**sentence_json(s, lemma_id, deck, known), 'plus': 2} for _, _, s in near[:max(0, MIN_SENTENCES - len(hits))]]
-    return jsonify(with_dictionary({**lemma_json(lemma), 'sentences': sents, 'count': len(hits)}, [sents]))
+    cards = [{'id': c.sentence_id, 'ar': c.plaintext, 'en': c.translation or ''}
+             for c in Sentence.query.filter_by(target_lemma_id=lemma_id).order_by(Sentence.sentence_id.desc())]
+    return jsonify(with_dictionary({**lemma_json(lemma), 'cards': cards, 'sentences': sents, 'count': len(hits)}, [sents]))
 
 @atlas.route('/api/atlas/frontier')
 def frontier_route():
@@ -210,14 +223,14 @@ def add():
     deck = in_deck()
     before = deck_totals()
     try:
-        added = 0
+        sentence_ids = {}
         for s in sentences():
             if s[0] in wanted and s[1] not in deck:
-                save_card(s[1], s[2], align(s[1], s[3]), target=wanted[s[0]])
+                sentence = save_card(s[1], s[2], align(s[1], s[3]), target=wanted[s[0]])
                 deck.add(s[1])
-                added += 1
+                sentence_ids[s[0]] = sentence.sentence_id
         db.session.commit()
-        return jsonify({'success': True, 'added': added, 'before': before, 'after': deck_totals()})
+        return jsonify({'success': True, 'added': len(sentence_ids), 'sentence_ids': sentence_ids, 'before': before, 'after': deck_totals()})
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500

@@ -26,7 +26,7 @@ const MoreMenu = ({ onExport, onImport, onReset, resetArmed, onDisarm }) => {
         <MoreHorizontal className="w-5 h-5" />
       </button>
       {open && (
-        <div className="absolute bottom-full mb-2 left-0 z-30 w-60 pop overflow-hidden anim-rise">
+        <div className="absolute bottom-full mb-2 left-0 max-md:-left-20 z-30 w-60 pop overflow-hidden anim-rise">
           <button onClick={() => { onExport(); setOpen(false); }} className={item}><Download className="w-4 h-4" />Export known words</button>
           <button onClick={() => { onImport(); setOpen(false); }} className={item}><Upload className="w-4 h-4" />Import known words</button>
           <button onClick={onReset} className={`${item} border-t border-line ${resetArmed ? '!bg-danger !text-paper' : ''}`}>
@@ -40,6 +40,7 @@ const MoreMenu = ({ onExport, onImport, onReset, resetArmed, onDisarm }) => {
 
 const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
   const guide = useGuide('calibrate');
+  const grid = useRef(null);
   const [page, setPage] = useState(null); // {step_id, steps, stratum, mode, manual, unknown, lemmas, strata}
   const [unknown, setUnknown] = useState(new Set());
   const [busy, setBusy] = useState(false);
@@ -52,6 +53,7 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
       const data = await fetch(`${API_BASE}${path}`, options).then(r => r.json());
       if (data.step_id === null) sweeping.current = data.manual ? data.stratum : null;
       setPage(data);
+      if (grid.current) grid.current.scrollTop = 0;
       setUnknown(new Set(data.unknown));
     } finally {
       setBusy(false);
@@ -142,7 +144,7 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
   const iconButton = 'grid place-items-center w-12 h-12 rounded-md border border-line text-body hover:text-ink hover:border-ink transition-colors disabled:opacity-30 disabled:hover:border-line';
 
   return (
-    <div className="select-none md:min-h-dvh flex flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1240px] mx-auto w-full">
+    <div className="calibration-view select-none md:min-h-dvh flex flex-col gap-5 px-4 md:px-8 lg:px-10 py-5 lg:py-6 max-w-[1240px] mx-auto w-full">
       <PageHeader title="Calibrate" tagline="Tap the words you don’t know." onGuide={guide.show} onClose={onClose} />
       <Guide id="calibrate" {...guide} />
       {/* Frequency ranges: one bar from common to rare across the window; each segment fills as its words are judged known */}
@@ -175,8 +177,10 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
       </div>
 
       {/* the page of words fills the workspace, under the level it comes from */}
-      <div className="flex-1">
-      {page.mode !== 'done' && <h2 className="mb-4 text-[22px] font-semibold tracking-tight text-ink">Level {page.stratum + 1} <span className="font-normal text-muted">of {page.strata.length}</span></h2>}
+      <div ref={grid} className="calibration-list flex-1">
+      {page.mode !== 'done' && <h2 className="mb-4 text-[22px] font-semibold tracking-tight text-ink">Level {page.stratum + 1} <span className="font-normal text-muted">of {page.strata.length}</span>
+        <span className="md:hidden block text-sm tracking-normal mt-1 text-muted">Tap words you don’t know · {unknown.size} selected</span>
+      </h2>}
       {page.mode === 'done' ? (
         <div className="border-y border-line py-12 sm:py-16 anim-rise">
           <CheckCircle2 className="w-8 h-8 text-ink mb-6" />
@@ -188,7 +192,7 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
         </div>
       ) : (
         <>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3" dir="rtl">
+        <div className="calibration-grid grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3" dir="rtl">
           {page.lemmas.map(l => {
             const isUnknown = unknown.has(l.lemma_id);
             return (
@@ -216,7 +220,7 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
 
       </div>
       {/* the action bar stays at the bottom of the window */}
-      <div className="md:sticky md:bottom-4 z-10 flex flex-wrap gap-3 justify-between px-3 py-3 rounded-xl bg-paper shadow-pop">
+      <div className="calibration-actions md:sticky md:bottom-4 z-10 flex flex-wrap gap-3 justify-between px-3 py-3 rounded-xl bg-paper shadow-pop">
         <div className="flex gap-2">
           <button onClick={back} disabled={position === 0 || busy} title="Previous page" aria-label="Previous page" className={iconButton}>
             <ArrowLeft className="w-5 h-5" />
@@ -246,7 +250,7 @@ const CalibrateView = ({ onClose, initialEntry = false, onStatus }) => {
             aria-label="Save and continue"
             className="btn-primary min-h-12 px-6"
           >
-            {busy ? <Loader className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}<span>Save and continue</span>
+            {busy ? <Loader className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}<span className="max-md:hidden">Save and continue</span><span className="md:hidden">Save</span>
           </button>
         )}
       </div>
